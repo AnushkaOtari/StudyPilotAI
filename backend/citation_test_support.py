@@ -123,6 +123,29 @@ def deep(obj):
 
 # ------------------------------------------------- app / integration env
 
+_AUTH_DATABASE = None
+
+
+def real_auth_database(backend_dir):
+    """auth/database.py loaded once (so every test shares one SQLAlchemy Base).
+
+    It is loaded from its file because build_env replaces the `auth` package
+    with a stand-in that is not a real package.
+    """
+    global _AUTH_DATABASE
+    if _AUTH_DATABASE is None:
+        import importlib.util
+        import os
+
+        spec = importlib.util.spec_from_file_location(
+            "auth.database", os.path.join(backend_dir, "auth", "database.py")
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _AUTH_DATABASE = module
+    return _AUTH_DATABASE
+
+
 def build_env(tmp_path, monkeypatch):
     """Real app.py + real RAG pipeline + real FAISS/PyMuPDF in `tmp_path`.
 
@@ -144,8 +167,13 @@ def build_env(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(backend_dir)
 
     for name in ("app", "rag.rag_pipeline", "rag.document_queue", "rag.resource_hash_table",
-                 "auth", "auth.models", "auth.router", "routes", "routes.quiz", "routes.flashcard", "models"):
+                 "auth", "auth.models", "auth.router", "routes", "routes.quiz", "routes.flashcard",
+                 "routes.learning", "models"):
         monkeypatch.delitem(sys.modules, name, raising=False)
+
+    # routes/learning.py uses the real SQLAlchemy Base and get_db. Only
+    # auth.database is real: the user model and login stay stand-ins below.
+    monkeypatch.setitem(sys.modules, "auth.database", real_auth_database(backend_dir))
 
     class User:
         def __init__(self, id):

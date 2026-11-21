@@ -17,6 +17,7 @@ def get_engine() -> Engine:
         connect_args={"check_same_thread": False},
     )
     __import__("auth.models")
+    __import__("learning.models")
     Base.metadata.create_all(bind=engine)
     return engine
 

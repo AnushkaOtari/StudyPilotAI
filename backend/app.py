@@ -21,6 +21,7 @@ from models import QuestionRequest
 from routes.quiz import router as quiz_router
 from routes.flashcard import router as flashcard_router
 from routes.knowledge_graph import router as knowledge_graph_router
+from routes.learning import router as learning_router
 
 from rag.rag_pipeline import (
     ask_rag,
@@ -60,6 +61,7 @@ app.include_router(auth_router)
 app.include_router(quiz_router)
 app.include_router(flashcard_router)
 app.include_router(knowledge_graph_router)
+app.include_router(learning_router)
 
 
 # -----------------------------
