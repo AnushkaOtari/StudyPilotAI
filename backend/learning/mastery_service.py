@@ -19,6 +19,7 @@ from sqlalchemy import select
 
 from learning import mastery_config as cfg
 from learning.models import LearningEvidence
+from learning.topic_identity import PlainResolver, normalize_topic_key
 
 DIMENSIONS = ("accuracy", "consistency", "retention")
 SIGNAL_TYPE = "difficulty_signal"
@@ -27,9 +28,10 @@ SIGNAL_TYPE = "difficulty_signal"
 # ------------------------------------------------------------------ helpers
 
 def topic_key(topic):
-    """Same topic = same key: only capitalization and spacing are ignored.
-    "Cell Biology" and "Cell Structure" stay different topics."""
-    return re.sub(r"\s+", " ", topic).strip().casefold()
+    """Same topic = same key, by the formatting rules in learning/topic_identity.py
+    (case, spacing, Unicode form, dashes/quotes, trailing punctuation). Related
+    but different topics ("Cell Biology" / "Cell Structure") stay different."""
+    return normalize_topic_key(topic)
 
 
 def level_for(mastery):
@@ -124,7 +126,11 @@ def calculate_topic(key, group):
     """`group` = {"scored": [rows], "skipped": n, "signals": n, "variants": Counter}"""
     observations = sorted(group["scored"], key=_order)
     variants = group["variants"]
-    name = sorted(variants, key=lambda n: (-variants[n], group["first_seen"][n]))[0]
+    # The stored canonical label when the topic has an identity, else the most
+    # common spelling in the evidence.
+    name = group.get("canonical") or sorted(
+        variants, key=lambda n: (-variants[n], group["first_seen"][n])
+    )[0]
 
     # ---- accuracy: each distinct item once, by its FIRST answer. Later answers
     # to the same question are informed by the revealed answer, so repeating a
@@ -212,10 +218,17 @@ def calculate_topic(key, group):
         },
     }
 
+    labels = [
+        {"name": n, "evidence": variants[n]}
+        for n in sorted(variants, key=lambda n: (-variants[n], group["first_seen"][n]))
+    ]
     result = {
         "topic": name,
+        "topic_id": group.get("id"),
+        "canonical_topic": name,
         "topic_key": key,
-        "variants": [{"name": n, "evidence": variants[n]} for n in sorted(variants, key=lambda n: (-variants[n], group["first_seen"][n]))],
+        "original_topic_labels": labels,
+        "variants": labels,
         "evidence": counts,
         "dimensions": dimensions,
         "calculation": detail,
@@ -291,24 +304,30 @@ def _original(topic):
     return re.sub(r"\s+", " ", topic).strip()
 
 
-def _empty_group(name):
+def _empty_group(name, ref=None):
     return {"scored": [], "skipped": 0, "signals": 0,
-            "variants": Counter({name: 0}), "first_seen": {name: 0}}
+            "variants": Counter({name: 0}), "first_seen": {name: 0},
+            "id": ref.id if ref else None, "canonical": ref.label if ref else None}
 
 
-def group_topics(rows):
+def group_topics(rows, resolver=None):
     """Sort evidence rows into topics. Returns (groups, scored_without_topic).
-    Only the topic's capitalization/spacing is normalized; nothing is merged by
-    similarity, and every original spelling is kept. Skipped questions and
-    difficulty signals are counted but never become scored observations."""
+
+    The resolver decides which rows are the same topic (default: the normalized
+    key alone; with a database: the user's stored topic identities and aliases).
+    Nothing is merged by similarity, and every original spelling is kept.
+    Skipped questions and difficulty signals are counted but never become
+    scored observations."""
+    resolver = resolver or PlainResolver()
     groups, no_topic = {}, 0
     for r in rows:
         scored = r.score is not None and r.evidence_type in cfg.TYPE_WEIGHTS
-        if not r.topic or not r.topic.strip():
+        ref = resolver.resolve(r.topic) if r.topic and r.topic.strip() else None
+        if ref is None:
             no_topic += 1 if scored else 0
             continue
         original = _original(r.topic)
-        g = groups.setdefault(topic_key(r.topic), _empty_group(original))
+        g = groups.setdefault(ref.key, _empty_group(original, ref))
         g["variants"][original] += 1
         g["first_seen"].setdefault(original, len(g["first_seen"]))
         if r.evidence_type == SIGNAL_TYPE:
@@ -320,8 +339,8 @@ def group_topics(rows):
     return groups, no_topic
 
 
-def calculate_topics(rows):
-    groups, no_topic = group_topics(rows)
+def calculate_topics(rows, resolver=None):
+    groups, no_topic = group_topics(rows, resolver)
     topics = sorted(
         (calculate_topic(key, g) for key, g in groups.items()),
         key=lambda t: t["topic_key"],
@@ -338,23 +357,30 @@ def calculate_topics(rows):
     }
 
 
-def calculate_one_topic(rows, topic):
+def calculate_one_topic(rows, topic, resolver=None):
     """Mastery of one topic. A topic with no evidence is `insufficient_data`,
     exactly like a topic with too little evidence."""
-    key = topic_key(topic)
-    groups, _ = group_topics(rows)
-    return calculate_topic(key, groups.get(key) or _empty_group(_original(topic)))
+    resolver = resolver or PlainResolver()
+    ref = resolver.resolve(topic)
+    if ref is None:
+        raise ValueError("not a usable topic name")
+    groups, _ = group_topics(rows, resolver)
+    return calculate_topic(ref.key, groups.get(ref.key) or _empty_group(_original(topic), ref))
 
 
-def topic_by_document(rows, topic):
+def topic_by_document(rows, topic, resolver=None):
     """The same topic calculated separately for each (chat, document) the
     evidence came from. Evidence of one document never enters another's score."""
-    key = topic_key(topic)
-    own = [r for r in rows if r.topic and topic_key(r.topic) == key]
+    resolver = resolver or PlainResolver()
+    ref = resolver.resolve(topic)
+    own = [r for r in rows if r.topic and (x := resolver.resolve(r.topic)) and x.key == ref.key]
     own.sort(key=lambda r: (r.chat_id, r.document or ""))
     out = []
     for (chat_id, document), part in groupby(own, key=lambda r: (r.chat_id, r.document)):
-        out.append({"chat_id": chat_id, "document": document, "mastery": calculate_one_topic(list(part), topic)})
+        out.append({
+            "chat_id": chat_id, "document": document,
+            "mastery": calculate_one_topic(list(part), topic, resolver),
+        })
     return out
 
 

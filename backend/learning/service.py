@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from learning import quiz_store
+from learning import topic_service
 from learning.models import LearningEvidence
 
 # ---------------------------------------------------------------- constants
@@ -167,6 +168,12 @@ def record_evidence(
     if existing is not None:
         return existing, False
 
+    topic = normalize_topic(topic)
+    if topic is not None:
+        # New evidence resolves its topic through the identity system: the first
+        # time a topic's key is seen it gets its stable id, afterwards the same one.
+        topic_service.get_or_create_topic(db, user_id=user_id, label=topic)
+
     row = LearningEvidence(
         user_id=user_id,
         chat_id=chat_id,
@@ -175,7 +182,7 @@ def record_evidence(
         evidence_type=evidence_type,
         session_id=session_id,
         item_key=item_key,
-        topic=normalize_topic(topic),
+        topic=topic,
         question=_text(question),
         selected_answer=_text(selected_answer),
         correct_answer=_text(correct_answer),

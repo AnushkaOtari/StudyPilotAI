@@ -42,9 +42,12 @@ class Dimensions(BaseModel):
 
 
 class TopicMastery(BaseModel):
-    topic: str
-    topic_key: str
-    variants: List[TopicVariant]
+    topic: str                         # same as canonical_topic (kept for older clients)
+    topic_id: Optional[str] = None     # stable identity; None only for a topic that has none stored yet
+    canonical_topic: str
+    topic_key: str                     # the normalized key the evidence was grouped by
+    original_topic_labels: List[TopicVariant]   # every wording seen, with its evidence count
+    variants: List[TopicVariant]       # same list (kept for older clients)
     status: Literal["ok", "insufficient_data"]
     mastery: Optional[float] = None    # 0-100, None when insufficient_data
     level: Optional[Literal["beginner", "developing", "proficient", "mastered"]] = None

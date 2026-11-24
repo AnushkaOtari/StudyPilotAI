@@ -147,3 +147,52 @@ class QuizQuestion(Base):
     __table_args__ = (
         UniqueConstraint("quiz_id", "position", name="uq_quiz_question_position"),
     )
+
+
+class Topic(Base):
+    """A topic's stable identity, one per (user, normalized key).
+
+    The id never changes and is what the API reports as topic_id. The original
+    wording of every piece of evidence stays in learning_evidence.topic; this
+    row only records which normalized key it belongs to and the first label
+    that was seen for it. learning_evidence is linked to its topic through
+    that key (see learning/topic_identity.py), so no column was added to the
+    existing evidence table and no historical row is rewritten.
+    """
+
+    __tablename__ = "topics"
+
+    id = Column(String(32), primary_key=True)             # uuid4 hex
+    user_id = Column(Integer, nullable=False, index=True)
+    normalized_key = Column(String(512), nullable=False)
+    canonical_label = Column(String(120), nullable=False)  # first label seen
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "normalized_key", name="uq_topic_user_key"),
+    )
+
+
+class TopicAlias(Base):
+    """An explicit, auditable statement that one normalized key means the same
+    topic as another topic of the SAME user. Nothing creates aliases
+    automatically; they exist for a later, student-driven correction feature.
+    Deleting an alias undoes the merge: no evidence or topic is ever changed.
+    """
+
+    __tablename__ = "topic_aliases"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    alias_key = Column(String(512), nullable=False)
+    alias_label = Column(String(120), nullable=False)      # the wording given
+    topic_id = Column(String(32), ForeignKey("topics.id"), nullable=False, index=True)
+    source = Column(String(20), nullable=False, default="manual")
+    note = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    topic = relationship("Topic")
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "alias_key", name="uq_topic_alias_user_key"),
+    )

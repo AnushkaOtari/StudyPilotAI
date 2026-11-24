@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from auth.database import get_db
 from auth.models import User
 from auth.router import get_current_user
-from learning import mastery_service
+from learning import mastery_service, topic_service
+from learning.topic_identity import normalize_topic_key
 from rag.rag_pipeline import is_chat_deleting
 from routes.learning import BASE_UPLOAD_FOLDER, check_chat_context
 from schemas.mastery_schema import MasteryResponse, TopicMasteryResponse
@@ -47,7 +48,7 @@ def _existing_chats(db, user_id):
     ]
 
 
-def _rows(db, user_id, scope, document):
+def _load(db, user_id, scope, document):
     if scope["type"] == "overall":
         return mastery_service.load_evidence(
             db, user_id=user_id, chat_ids=_existing_chats(db, user_id)
@@ -55,6 +56,34 @@ def _rows(db, user_id, scope, document):
     return mastery_service.load_evidence(
         db, user_id=user_id, chat_id=scope["chat_id"], document=document
     )
+
+
+def _rows_and_resolver(db, user_id, scope, document):
+    """The scope's evidence plus the user's topic identities. Any topic label in
+    the evidence that has no stored identity yet (older evidence) is registered
+    first: an idempotent, evidence-preserving backfill."""
+    rows = _load(db, user_id, scope, document)
+    created = topic_service.ensure_topics(
+        db, user_id=user_id, labels=[r.topic for r in rows if r.topic]
+    )
+    if created:
+        rows = _load(db, user_id, scope, document)   # the commit expired the loaded rows
+    return rows, topic_service.build_resolver(db, user_id=user_id)
+
+
+def topic_mastery_response(db, user_id, label, chat_id, document):
+    """Shared by the by-name and by-id endpoints."""
+    scope, document = _scope(user_id, chat_id, document)
+    rows, resolver = _rows_and_resolver(db, user_id, scope, document)
+    return {
+        "scope": scope,
+        "mastery": mastery_service.calculate_one_topic(rows, label, resolver),
+        "by_document": (
+            mastery_service.topic_by_document(rows, label, resolver)
+            if scope["type"] == "overall" else None
+        ),
+        "requirements": mastery_service.requirements(),
+    }
 
 
 @router.get("", response_model=MasteryResponse)
@@ -66,8 +95,8 @@ def get_mastery(
 ):
     """Mastery of every topic the student has evidence for, in one scope."""
     scope, document = _scope(current_user.id, chat_id, document)
-    rows = _rows(db, current_user.id, scope, document)
-    return {"scope": scope, **mastery_service.calculate_topics(rows)}
+    rows, resolver = _rows_and_resolver(db, current_user.id, scope, document)
+    return {"scope": scope, **mastery_service.calculate_topics(rows, resolver)}
 
 
 @router.get("/{topic:path}", response_model=TopicMasteryResponse)
@@ -78,18 +107,10 @@ def get_topic_mastery(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Mastery of one topic (case and spacing are ignored). For the overall
-    scope the answer also lists the same topic per document."""
+    """Mastery of one topic, by name. Wording that is safely equivalent (case,
+    spacing, ...) finds the same topic. For the overall scope the answer also
+    lists the same topic per document."""
     topic = topic.strip()
-    if not topic or len(topic) > 120:
+    if not topic or len(topic) > 120 or normalize_topic_key(topic) is None:
         raise HTTPException(status_code=422, detail="Invalid topic.")
-    scope, document = _scope(current_user.id, chat_id, document)
-    rows = _rows(db, current_user.id, scope, document)
-    return {
-        "scope": scope,
-        "mastery": mastery_service.calculate_one_topic(rows, topic),
-        "by_document": (
-            mastery_service.topic_by_document(rows, topic) if scope["type"] == "overall" else None
-        ),
-        "requirements": mastery_service.requirements(),
-    }
+    return topic_mastery_response(db, current_user.id, topic, chat_id, document)
