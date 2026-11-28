@@ -1,7 +1,7 @@
 import "./Sidebar.css";
 import SettingsModal from "./SettingsModal";
 import logo from "../assets/logo.png";
-import { BrainCircuit, ChevronRight, SquareStack } from "lucide-react";
+import { BrainCircuit, ChartNoAxesCombined, ChevronRight, SquareStack } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import useAuth from "../hooks/useAuth";
@@ -158,6 +158,20 @@ function Sidebar({
             <span className="quiz-title">Flashcards</span>
             <span className="quiz-subtitle">
               Revise key concepts
+            </span>
+          </div>
+          <ChevronRight size={18} className="quiz-arrow" />
+        </NavLink>
+
+        <NavLink to="/progress" className="sidebar-quiz-card">
+          <div className="quiz-icon-box">
+            <ChartNoAxesCombined size={22} />
+          </div>
+
+          <div className="quiz-text">
+            <span className="quiz-title">Progress</span>
+            <span className="quiz-subtitle">
+              Track your learning
             </span>
           </div>
           <ChevronRight size={18} className="quiz-arrow" />

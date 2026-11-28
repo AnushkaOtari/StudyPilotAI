@@ -4,6 +4,8 @@ import FlashcardsPage from "./pages/FlashcardsPage";
 import Login from "./pages/login.jsx";
 import Register from "./pages/register.jsx";
 import StudyPilot from "./pages/StudyPilot.jsx";
+import ProgressPage from "./pages/ProgressPage.jsx";
+import ProgressTopicPage from "./pages/ProgressTopicPage.jsx";
 
 import ProtectedRoute from "./components/protectedroute.jsx";
 import { useAuth } from "./hooks/useAuth";
@@ -95,6 +97,24 @@ function App() {
         element={
           <ProtectedRoute>
             <FlashcardsPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/progress"
+        element={
+          <ProtectedRoute>
+            <ProgressPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/progress/topics/:topicId"
+        element={
+          <ProtectedRoute>
+            <ProgressTopicPage />
           </ProtectedRoute>
         }
       />
