@@ -203,3 +203,68 @@
     transition: none;
   }
 }
+
+/* ---------- View status (zoom level + reset) ---------- */
+
+.mindmap-canvas .mindmap-viewstatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px;
+}
+
+.mindmap-zoom {
+  min-width: 3.2em;
+  padding: 5px 8px;
+
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+
+  font-size: var(--font-xs);
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.mindmap-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 5px 10px;
+
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-main);
+
+  font-size: var(--font-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mindmap-reset:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-color-hover);
+}
+
+.mindmap-reset:focus-visible {
+  outline: 2px solid var(--text-main);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .mindmap-reset span {
+    display: none;
+  }
+}
+
+/* The map can be focused so the arrow keys work; show where focus is. */
+.mindmap-canvas .react-flow:focus-visible {
+  outline: 2px solid var(--text-main);
+  outline-offset: -2px;
+}

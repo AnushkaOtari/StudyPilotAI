@@ -54,6 +54,37 @@ describe("MindMapCanvas (real React Flow)", () => {
     expect(screen.getByRole("button", { name: /zoom out/i })).toBeInTheDocument();
   });
 
+  it("offers a Reset view button and shows the zoom level", () => {
+    setup();
+
+    expect(screen.getByRole("button", { name: /reset view/i })).toBeInTheDocument();
+    expect(document.querySelector(".mindmap-zoom").textContent).toMatch(/^\d+%$/);
+  });
+
+  it("can be focused and moved with the arrow keys without leaving the page scroll to the browser", () => {
+    const { container } = setup();
+    const map = container.querySelector(".react-flow");
+
+    expect(map).toHaveAttribute("tabindex", "0");
+    // fireEvent returns false when the handler called preventDefault.
+    expect(fireEvent.keyDown(map, { key: "ArrowRight" })).toBe(false);
+    expect(fireEvent.keyDown(map, { key: "ArrowUp" })).toBe(false);
+    expect(fireEvent.keyDown(map, { key: "+" })).toBe(false);
+    expect(fireEvent.keyDown(map, { key: "0" })).toBe(false);
+    // Other keys are left alone.
+    expect(fireEvent.keyDown(map, { key: "a" })).toBe(true);
+    // Browser shortcuts (Ctrl/Cmd + key) are never hijacked.
+    expect(fireEvent.keyDown(map, { key: "0", ctrlKey: true })).toBe(true);
+  });
+
+  it("describes how to move around for assistive technology", () => {
+    const { container } = setup();
+    const label = container.querySelector(".react-flow").getAttribute("aria-label");
+
+    expect(label).toMatch(/arrow keys pan/i);
+    expect(label).toMatch(/zoom/i);
+  });
+
   it("selects a concept when its node is clicked", () => {
     const { onSelect } = setup();
 
