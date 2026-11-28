@@ -44,3 +44,6 @@ vectorstores/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Local SQLite database
+backend/studypilot.db

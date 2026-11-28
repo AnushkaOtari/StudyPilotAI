@@ -9,6 +9,7 @@ from auth.database import get_db
 from auth.models import User
 from auth.router import get_current_user
 from learning import service
+from learning.adaptation_refresh import refresh_after_evidence
 from rag.rag_pipeline import is_chat_deleting
 from schemas.learning_schema import (
     DifficultySignal,
@@ -138,7 +139,7 @@ def submit_quiz(
     )
 
     submitted = {a.question_id: a.selected_answer for a in request.answers}
-    return {
+    response = {
         "quiz_id": request.quiz_id,
         "session_id": request.attempt_id.strip(),
         "recorded": sum(1 for _, created, _ in results if created),
@@ -158,6 +159,13 @@ def submit_quiz(
             for row, created, q in results
         ],
     }
+
+    # The evidence is saved. Check the adaptation rules once for the whole
+    # attempt; this never fails the submission (see refresh_after_evidence).
+    refresh_after_evidence(
+        db, user_id=current_user.id, results=[(row, created) for row, created, _ in results]
+    )
+    return response
 
 
 @router.post("/flashcards/review", response_model=EvidenceResponse)
@@ -179,7 +187,10 @@ def review_flashcards(
             reviews=[r.model_dump() for r in request.reviews],
         )
     )
-    return _respond(request.session_id.strip(), results)
+    response = _respond(request.session_id.strip(), results)
+    # The evidence is saved: check the adaptation rules once for the whole review.
+    refresh_after_evidence(db, user_id=current_user.id, results=results)
+    return response
 
 
 @router.post("/understanding-check", response_model=EvidenceResponse)

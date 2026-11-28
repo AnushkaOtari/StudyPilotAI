@@ -23,6 +23,10 @@ from learning.topic_identity import PlainResolver, normalize_topic_key
 
 DIMENSIONS = ("accuracy", "consistency", "retention")
 SIGNAL_TYPE = "difficulty_signal"
+# The short check right after an adapted explanation. It is stored as evidence but
+# is NOT in TYPE_WEIGHTS: understanding something minutes after being taught it is
+# not long-term mastery, so it can never raise (or lower) a mastery score.
+IMMEDIATE_TYPE = "adaptive_check"
 
 
 # ------------------------------------------------------------------ helpers
@@ -157,6 +161,7 @@ def calculate_topic(key, group):
         "delayed_items": delayed_items,
         "skipped_ignored": group["skipped"],
         "difficulty_signals_ignored": group["signals"],
+        "immediate_checks_ignored": group.get("immediate", 0),
         "by_type": {
             t: {
                 "observations": sum(1 for o in observations if o.evidence_type == t),
@@ -293,6 +298,10 @@ def _explain(mastery, level, dimensions, counts):
         ignored.append(f"{counts['skipped_ignored']} skipped question(s)")
     if counts["difficulty_signals_ignored"]:
         ignored.append(f"{counts['difficulty_signals_ignored']} difficulty signal(s)")
+    if counts["immediate_checks_ignored"]:
+        ignored.append(
+            f"{counts['immediate_checks_ignored']} immediate check(s) after an adapted explanation"
+        )
     if ignored:
         parts.append("Not counted toward accuracy: " + ", ".join(ignored) + ".")
     return " ".join(parts)
@@ -305,7 +314,7 @@ def _original(topic):
 
 
 def _empty_group(name, ref=None):
-    return {"scored": [], "skipped": 0, "signals": 0,
+    return {"scored": [], "skipped": 0, "signals": 0, "immediate": 0,
             "variants": Counter({name: 0}), "first_seen": {name: 0},
             "id": ref.id if ref else None, "canonical": ref.label if ref else None}
 
@@ -332,6 +341,8 @@ def group_topics(rows, resolver=None):
         g["first_seen"].setdefault(original, len(g["first_seen"]))
         if r.evidence_type == SIGNAL_TYPE:
             g["signals"] += 1
+        elif r.evidence_type == IMMEDIATE_TYPE:
+            g["immediate"] += 1
         elif scored:
             g["scored"].append(r)
         else:

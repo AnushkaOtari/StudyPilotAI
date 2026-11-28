@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     Column,
     DateTime,
     Float,
@@ -195,4 +196,104 @@ class TopicAlias(Base):
 
     __table_args__ = (
         UniqueConstraint("user_id", "alias_key", name="uq_topic_alias_user_key"),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Phase 2.3: adaptive learning
+#
+# Nothing below stores mastery. Mastery is always calculated from
+# learning_evidence; these tables only hold what the STUDENT chose
+# (preferences, decisions) and what the backend suggested or generated.
+# ---------------------------------------------------------------------------
+
+class TopicPreference(Base):
+    """How one student wants one topic taught (e.g. Mathematics: simple +
+    step-by-step). A preference is a choice, never a mastery signal: nothing in
+    the mastery or adaptation engines reads it as weakness."""
+
+    __tablename__ = "topic_preferences"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    topic_id = Column(String(32), ForeignKey("topics.id"), nullable=False)
+    # JSON list of style ids from learning/adaptation_config.STYLES.
+    styles = Column(Text, nullable=False)
+    # manual | suggestion
+    source = Column(String(20), nullable=False, default="manual")
+    suggestion_id = Column(String(32), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "topic_id", name="uq_topic_preference_user_topic"),
+    )
+
+
+class AdaptationSuggestion(Base):
+    """An explainable suggestion to teach one topic differently. Created by the
+    deterministic adaptation engine, decided by the student."""
+
+    __tablename__ = "adaptation_suggestions"
+
+    id = Column(String(32), primary_key=True)             # uuid4 hex
+    user_id = Column(Integer, nullable=False)
+    topic_id = Column(String(32), ForeignKey("topics.id"), nullable=False)
+
+    # repeated_difficulty | retention_decay | inconsistent_performance | ready_for_advanced
+    pattern = Column(String(40), nullable=False)
+    # pending | accepted | declined | superseded | expired
+    status = Column(String(12), nullable=False, default="pending")
+    # confirmed (mastery engine agrees) | preliminary (mastery not computable yet)
+    evidence_level = Column(String(12), nullable=False)
+    confidence = Column(String(8), nullable=False)
+
+    recommended_styles = Column(Text, nullable=False)     # JSON list
+    reasons = Column(Text, nullable=False)                # JSON list of sentences
+    metrics = Column(Text, nullable=False)                # JSON: the numbers behind it
+
+    # pattern + id of the topic's newest scored evidence: the same evidence
+    # state can only ever produce one suggestion (no duplicates, no nagging).
+    trigger_key = Column(String(80), nullable=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    decided_at = Column(DateTime, nullable=True)
+    # accept | keep_current
+    decision = Column(String(16), nullable=True)
+    applied_styles = Column(Text, nullable=True)           # JSON, when accepted
+    # What the topic looked like when the student decided (for later evaluation).
+    baseline = Column(Text, nullable=True)                 # JSON
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "topic_id", "trigger_key", name="uq_adaptation_trigger"),
+        Index("ix_adaptation_user_status", "user_id", "status"),
+        Index("ix_adaptation_user_topic", "user_id", "topic_id"),
+    )
+
+
+class AdaptiveExplanation(Base):
+    """One personalized explanation StudyPilot generated (or previewed). Kept so
+    an immediate understanding check can be tied to it and so the analytics can
+    tell whether an accepted adaptation was actually used."""
+
+    __tablename__ = "adaptive_explanations"
+
+    id = Column(String(32), primary_key=True)             # uuid4 hex
+    user_id = Column(Integer, nullable=False)
+    topic_id = Column(String(32), ForeignKey("topics.id"), nullable=False)
+    chat_id = Column(String, nullable=False)
+    document = Column(String, nullable=True)
+
+    styles = Column(Text, nullable=False)                  # JSON list that was applied
+    # explicit | suggestion | preference | default
+    style_source = Column(String(12), nullable=False)
+    suggestion_id = Column(String(32), nullable=True)
+    is_preview = Column(Boolean, nullable=False, default=False)
+    # False when the notes did not contain the answer (nothing to check).
+    answer_found = Column(Boolean, nullable=False, default=True)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        Index("ix_adaptive_explanation_user_topic", "user_id", "topic_id"),
     )

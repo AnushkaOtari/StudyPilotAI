@@ -24,6 +24,8 @@ from routes.knowledge_graph import router as knowledge_graph_router
 from routes.learning import router as learning_router
 from routes.mastery import router as mastery_router
 from routes.topics import router as topics_router
+from routes.progress import router as progress_router
+from routes.adaptive import router as adaptive_router
 
 from rag.rag_pipeline import (
     ask_rag,
@@ -46,7 +48,12 @@ from services.knowledge_graph_worker import (
     recover_interrupted_jobs
 )
 
+from sqlalchemy.orm import Session
+
+from auth.database import get_db
 from auth.models import User
+from learning.adaptation_refresh import refresh_for_user
+from learning.chat_cleanup import delete_chat_learning_data
 from auth.router import (
     get_current_user,
     router as auth_router
@@ -66,6 +73,8 @@ app.include_router(knowledge_graph_router)
 app.include_router(learning_router)
 app.include_router(mastery_router)
 app.include_router(topics_router)
+app.include_router(progress_router)
+app.include_router(adaptive_router)
 
 
 # -----------------------------
@@ -567,7 +576,9 @@ def delete_chat(
 
     chat_id: str,
 
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+
+    db: Session = Depends(get_db)
 
 ):
 
@@ -579,8 +590,10 @@ def delete_chat(
     2. Mark chat as deleting.
     3. Cancel queued jobs and wait for processing.
     4. Delete RAG/vectorstore data.
-    5. Delete uploaded PDFs.
-    6. Remove empty parent directories.
+    5. Delete the chat's learning records (evidence, adaptive explanations,
+       quizzes) and expire suggestions that rested on them.
+    6. Delete uploaded PDFs.
+    7. Remove empty parent directories.
     """
 
     validate_chat_id(chat_id)
@@ -648,6 +661,38 @@ def delete_chat(
             user_id,
             chat_id
         )
+
+        # Learning records of this chat only (user_id AND chat_id):
+        # evidence, adaptive explanations, quizzes and their questions.
+        # Topics, aliases, preferences and suggestions are the student's,
+        # not the chat's, so they stay. Raises on failure: the request
+        # returns an error and can be retried safely.
+
+        delete_chat_learning_data(
+            db,
+            user_id=user_id,
+            chat_id=chat_id
+        )
+
+        # Suggestions that rested on the deleted evidence are brought up
+        # to date (the chat is already marked deleting, so it no longer
+        # counts). Failure here only leaves them for the next refresh.
+
+        try:
+
+            refresh_for_user(
+                db,
+                user_id
+            )
+
+        except Exception as refresh_error:
+
+            db.rollback()
+
+            print(
+                f"Adaptation refresh after deleting chat "
+                f"{chat_id} failed: {refresh_error}"
+            )
 
         # Step 4:
         # Safely remove the chat's upload directory.

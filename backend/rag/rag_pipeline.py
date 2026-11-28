@@ -402,8 +402,16 @@ def ask_rag(
     question,
     user_id,
     chat_id,
-    filename=None
+    filename=None,
+    adaptation=None
 ):
+
+    # `adaptation` (optional, used by adaptive learning) is a dict:
+    #   guidance  text added to the prompt as personalised teaching guidance
+    #   mode      answer mode to use instead of the keyword-detected one
+    #   remember  whether the exchange joins the chat's follow-up history
+    # With adaptation=None this function behaves exactly as before. Retrieval,
+    # the source-labelled context and citation validation are the same either way.
 
     key = _store_key(user_id, chat_id)
 
@@ -430,10 +438,15 @@ def ask_rag(
 
     total_start = time.time()
 
-    retrieval_question = resolve_followup_question(
-        question,
-        chat_history
-    )
+    # An adaptive explanation is about one topic, not a follow-up to the last
+    # chat message, so it neither borrows nor mixes in the chat history.
+    if adaptation is None:
+        retrieval_question = resolve_followup_question(
+            question,
+            chat_history
+        )
+    else:
+        retrieval_question = question
 
     start = time.time()
 
@@ -453,7 +466,11 @@ def ask_rag(
 
     question_lower = question.lower()
 
-    if any(word in question_lower for word in [
+    if adaptation is not None and adaptation.get("mode"):
+
+        mode = adaptation["mode"]
+
+    elif any(word in question_lower for word in [
         "what is",
         "define",
         "meaning of",
@@ -479,24 +496,38 @@ def ask_rag(
 
     start = time.time()
 
-    answer, claimed_refs = answer_question_with_sources(
-        question,
-        context,
-        chat_history,
-        mode
-    )
+    if adaptation is None:
+
+        answer, claimed_refs = answer_question_with_sources(
+            question,
+            context,
+            chat_history,
+            mode
+        )
+
+    else:
+
+        answer, claimed_refs = answer_question_with_sources(
+            question,
+            context,
+            [],
+            mode,
+            teaching_guidance=adaptation.get("guidance")
+        )
 
     print(
         f"LLM Time : {time.time()-start:.2f} sec"
     )
 
-    chat_history.append({
-        "question": question,
-        "answer": answer
-    })
+    if adaptation is None or adaptation.get("remember"):
 
-    if len(chat_history) > 5:
-        chat_history.pop(0)
+        chat_history.append({
+            "question": question,
+            "answer": answer
+        })
+
+        if len(chat_history) > 5:
+            chat_history.pop(0)
 
     print(
         f"TOTAL TIME : {time.time()-total_start:.2f} sec"

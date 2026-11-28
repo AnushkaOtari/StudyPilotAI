@@ -12,7 +12,8 @@ client = genai.Client(
 )
 
 
-def _build_prompt(question, context, chat_history, mode, include_source_refs=False):
+def _build_prompt(question, context, chat_history, mode, include_source_refs=False,
+                  teaching_guidance=None):
 
     # -----------------------------
     # Answer Mode
@@ -80,6 +81,15 @@ SOURCE REFERENCES:
   SOURCE_REFS: NONE
 """
 
+    # Optional personalised teaching guidance (adaptive learning). Empty when not
+    # used, which leaves the prompt exactly as it always was.
+    teaching_block = ""
+    if teaching_guidance:
+        teaching_block = f"""
+PERSONALIZED TEACHING GUIDANCE:
+{teaching_guidance}
+"""
+
     prompt = f"""
 You are StudyPilot AI, an AI learning assistant.
 
@@ -96,7 +106,7 @@ CURRENT STUDENT QUESTION:
 
 ANSWER INSTRUCTIONS:
 {instruction}
-
+{teaching_block}
 RULES:
 - Answer the CURRENT student question directly.
 - Use conversation history to understand follow-up questions.
@@ -141,7 +151,7 @@ def answer_question(question, context, chat_history, mode):
     return _generate(prompt)
 
 
-def answer_question_with_sources(question, context, chat_history, mode):
+def answer_question_with_sources(question, context, chat_history, mode, teaching_guidance=None):
     """Answer a question and report which context blocks the model used.
 
     Returns (answer_text, claimed_refs). `claimed_refs` are the labels (S1, S2,
@@ -150,6 +160,7 @@ def answer_question_with_sources(question, context, chat_history, mode):
     """
 
     prompt = _build_prompt(
-        question, context, chat_history, mode, include_source_refs=True
+        question, context, chat_history, mode, include_source_refs=True,
+        teaching_guidance=teaching_guidance,
     )
     return parse_source_refs(_generate(prompt))

@@ -27,6 +27,7 @@ class EvidenceCounts(BaseModel):
     delayed_items: int
     skipped_ignored: int
     difficulty_signals_ignored: int
+    immediate_checks_ignored: int = 0   # checks right after an adapted explanation: never mastery evidence
     by_type: Dict[str, TypeCounts]
 
 
