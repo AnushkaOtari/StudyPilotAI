@@ -1,6 +1,21 @@
 import { useState, useEffect, useMemo } from "react";
 import { useLocation, Link } from "react-router-dom";
-import { generateQuiz, getQuizFeedback } from "../services/quizservice";
+import { generateQuiz, getQuizFeedback, submitQuiz } from "../services/quizservice";
+import {
+  NO_CORRECT_ANSWER_TEXT,
+  buildSubmission,
+  canSubmit,
+  explanationText,
+  feedbackPayload,
+  formatAnswer,
+  indexResults,
+  isCorrect,
+  isSkipped,
+  newAttemptId,
+  questionsToRetry,
+  submitErrorMessage,
+  summarize,
+} from "../utils/quizResults";
 import api from "../services/api";
 import useAuth from "../hooks/useAuth";
 import { ArrowLeft, Play, RefreshCw, Award, CheckCircle, XCircle, Loader } from "lucide-react";
@@ -36,6 +51,10 @@ function QuizPage() {
   const [feedback, setFeedback] = useState("");
   const [feedbackLoading, setFeedbackLoading] = useState(false);
   const [error, setError] = useState("");
+  // Server-graded results of the finished attempt, keyed by question_id.
+  const [results, setResults] = useState({});
+  const [attemptId, setAttemptId] = useState(() => newAttemptId());
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!quizStorageKey) return;
@@ -54,12 +73,18 @@ function QuizPage() {
       setElapsedTime(0);
       setFeedback("");
       setError("");
+      setResults({});
       return;
     }
 
     try {
       const parsed = JSON.parse(saved);
-      setMode(parsed.mode || "config");
+      // A result screen saved before grading moved to the server has no
+      // verified results to show, so start fresh rather than show wrong data.
+      const hasResults = parsed.results && Object.keys(parsed.results).length > 0;
+      setMode(parsed.mode === "result" && !hasResults ? "config" : parsed.mode || "config");
+      setResults(hasResults ? parsed.results : {});
+      if (parsed.attemptId) setAttemptId(parsed.attemptId);
       setPdfName(parsed.pdfName || "");
       setNumQuestions(parsed.numQuestions || 5);
       setDifficulty(parsed.difficulty || "mixed");
@@ -92,6 +117,8 @@ function QuizPage() {
         startTime,
         elapsedTime,
         feedback,
+        results,
+        attemptId,
       })
     );
   }, [
@@ -107,6 +134,8 @@ function QuizPage() {
     startTime,
     elapsedTime,
     feedback,
+    results,
+    attemptId,
   ]);
 
   // Fetch available PDFs in this chat on mount
@@ -134,6 +163,8 @@ function QuizPage() {
       setError("");
       setQuestions([]);
       setAnswers({});
+      setResults({});
+      setAttemptId(newAttemptId());
       setCurrentIndex(0);
 
       const data = await generateQuiz(
@@ -179,36 +210,44 @@ function QuizPage() {
   };
 
   const handleFinish = async () => {
-    const elapsed = Math.round((Date.now() - startTime) / 1000);
-    setElapsedTime(elapsed);
+    if (submitting) return;
+    setError("");
+
+    if (!canSubmit(questions)) {
+      setError("This quiz was created before an update and can't be checked. Please generate a new quiz.");
+      return;
+    }
+
+    // Grading happens on the server, which holds the answer key. Nothing is
+    // scored here: if the submission fails the student stays on the quiz with
+    // their answers intact and can try again.
+    setSubmitting(true);
+    let response;
+    try {
+      response = await submitQuiz(buildSubmission(questions, answers, { chatId, attemptId }));
+    } catch (err) {
+      console.error("Quiz submission failed:", err?.message);
+      setError(submitErrorMessage(err));
+      setSubmitting(false);
+      return;
+    }
+
+    const graded = indexResults(response);
+    if (!questions.every((q) => graded[q.question_id])) {
+      setError("We couldn't check all of your answers. Please try again.");
+      setSubmitting(false);
+      return;
+    }
+
+    setElapsedTime(Math.round((Date.now() - startTime) / 1000));
+    setResults(graded);
     setMode("result");
+    setSubmitting(false);
 
-    // Calculate results for feedback
-    const scoredQuestions = questions.map((q, idx) => {
-      const userAns = answers[idx];
-      let isCorrect = false;
-
-      if (q.type === "mcq") {
-        isCorrect = String(userAns || "").trim().toLowerCase() === String(q.correct_answer || "").trim().toLowerCase();
-      } else if (q.type === "true_false") {
-        isCorrect = userAns === q.correct_answer;
-      } else if (q.type === "fill_blank") {
-        isCorrect = String(userAns || "").trim().toLowerCase() === String(q.correct_answer || "").trim().toLowerCase();
-      }
-
-      return {
-        question: q.question,
-        topic: q.topic || "General",
-        correct_answer: String(q.correct_answer),
-        user_answer: userAns !== undefined ? String(userAns) : "(No Answer)",
-        is_correct: isCorrect,
-      };
-    });
-
-    // Fetch AI performance feedback
+    // AI performance feedback, based on the server's verdicts
     setFeedbackLoading(true);
     try {
-      const feedbackData = await getQuizFeedback(scoredQuestions);
+      const feedbackData = await getQuizFeedback(feedbackPayload(questions, graded));
       setFeedback(feedbackData);
     } catch (err) {
       console.error(err);
@@ -218,47 +257,16 @@ function QuizPage() {
     }
   };
 
-  const getResultsSummary = () => {
-    let correctCount = 0;
-    questions.forEach((q, idx) => {
-      const userAns = answers[idx];
-      let isCorrect = false;
-      if (q.type === "mcq") {
-        isCorrect = String(userAns || "").trim().toLowerCase() === String(q.correct_answer || "").trim().toLowerCase();
-      } else if (q.type === "true_false") {
-        isCorrect = userAns === q.correct_answer;
-      } else if (q.type === "fill_blank") {
-        isCorrect = String(userAns || "").trim().toLowerCase() === String(q.correct_answer || "").trim().toLowerCase();
-      }
-      if (isCorrect) correctCount++;
-    });
-
-    const percentage = Math.round((correctCount / questions.length) * 100);
-    return {
-      correct: correctCount,
-      wrong: questions.length - correctCount,
-      percentage,
-      total: questions.length,
-    };
-  };
+  const getResultsSummary = () => summarize(questions, results);
 
   const handleRetryIncorrect = () => {
-    // Filter questions to only the ones that were incorrect
-    const incorrectQuestions = questions.filter((q, idx) => {
-      const userAns = answers[idx];
-      let isCorrect = false;
-      if (q.type === "mcq") {
-        isCorrect = String(userAns || "").trim().toLowerCase() === String(q.correct_answer || "").trim().toLowerCase();
-      } else if (q.type === "true_false") {
-        isCorrect = userAns === q.correct_answer;
-      } else if (q.type === "fill_blank") {
-        isCorrect = String(userAns || "").trim().toLowerCase() === String(q.correct_answer || "").trim().toLowerCase();
-      }
-      return !isCorrect;
-    });
-
-    setQuestions(incorrectQuestions);
+    // Same quiz, only the questions not answered correctly, as a new attempt
+    setQuestions(questionsToRetry(questions, results));
     setAnswers({});
+    setResults({});
+    setFeedback("");
+    setError("");
+    setAttemptId(newAttemptId());
     setCurrentIndex(0);
     setStartTime(Date.now());
     setMode("attempt");
@@ -268,19 +276,6 @@ function QuizPage() {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${mins}m ${secs}s`;
-  };
-
-  // Helper check for RAG correctness
-  const isQuestionCorrect = (q, idx) => {
-    const userAns = answers[idx];
-    if (q.type === "mcq") {
-      return String(userAns || "").trim().toLowerCase() === String(q.correct_answer || "").trim().toLowerCase();
-    } else if (q.type === "true_false") {
-      return userAns === q.correct_answer;
-    } else if (q.type === "fill_blank") {
-      return String(userAns || "").trim().toLowerCase() === String(q.correct_answer || "").trim().toLowerCase();
-    }
-    return false;
   };
 
   // Render logic
@@ -503,6 +498,8 @@ function QuizPage() {
             />
           )}
 
+          {error && <div className="error-banner" role="alert">{error}</div>}
+
           <div className="quiz-footer">
             <button
               className="btn-secondary"
@@ -513,8 +510,13 @@ function QuizPage() {
             </button>
 
             {isLast ? (
-              <button className="btn-primary" style={{ width: "auto" }} onClick={handleFinish}>
-                Finish Quiz
+              <button
+                className="btn-primary"
+                style={{ width: "auto" }}
+                onClick={handleFinish}
+                disabled={submitting}
+              >
+                {submitting ? "Checking answers..." : "Finish Quiz"}
               </button>
             ) : (
               <button className="btn-secondary" onClick={handleNext}>
@@ -588,8 +590,9 @@ function QuizPage() {
           <h3 style={{ margin: "24px 0 16px", fontFamily: "var(--font-display)" }}>Question Review</h3>
           <div>
             {questions.map((q, idx) => {
-              const correct = isQuestionCorrect(q, idx);
-              const userAns = answers[idx];
+              const result = results[q.question_id];
+              const correct = isCorrect(result);
+              const skipped = isSkipped(result);
 
               return (
                 <div key={idx} className={`question-review-item ${correct ? "correct" : "incorrect"}`}>
@@ -601,7 +604,7 @@ function QuizPage() {
                     </span>
                     <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: "4px", fontSize: "var(--font-xs)", fontWeight: "600", color: correct ? "#10B981" : "var(--danger)" }}>
                       {correct ? <CheckCircle size={15} /> : <XCircle size={15} />}
-                      {correct ? "Correct" : "Incorrect"}
+                      {correct ? "Correct" : skipped ? "Not answered" : "Incorrect"}
                     </span>
                   </div>
 
@@ -610,20 +613,20 @@ function QuizPage() {
 
                   <div className="review-label">Your Answer</div>
                   <div className={`review-value ${correct ? "correct-val" : "incorrect-val"}`}>
-                    {userAns === undefined ? "(No Answer)" : userAns === true ? "True" : userAns === false ? "False" : String(userAns)}
+                    {formatAnswer(result?.selected_answer)}
                   </div>
 
                   {!correct && (
                     <>
                       <div className="review-label">Correct Answer</div>
                       <div className="review-value correct-val">
-                        {q.correct_answer === true ? "True" : q.correct_answer === false ? "False" : String(q.correct_answer)}
+                        {formatAnswer(result?.correct_answer, NO_CORRECT_ANSWER_TEXT)}
                       </div>
                     </>
                   )}
 
                   <div className="review-label">Explanation</div>
-                  <div className="review-exp">{q.explanation}</div>
+                  <div className="review-exp">{explanationText(result)}</div>
                 </div>
               );
             })}
