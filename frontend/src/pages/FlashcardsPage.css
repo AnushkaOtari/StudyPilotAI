@@ -2,6 +2,22 @@
    page/card structure as the Quiz page. All classes are fc- prefixed. */
 
 .fc-page {
+  /* Flashcards feature palette: an intentional exception to the monochrome
+     theme. Scoped to this page; nothing here is used by other pages. */
+  --fc-blue-bg: #EAF1FB;
+  --fc-blue-bd: #C9DBF3;
+  --fc-blue-ink: #1E3F6F;
+  --fc-teal-bg: #E5F4F1;
+  --fc-teal-bd: #BFE2DB;
+  --fc-teal-ink: #14514A;
+  --fc-lav-bg: #EFEBFA;
+  --fc-lav-bd: #D8CFF1;
+  --fc-lav-ink: #43357A;
+  --fc-lav-strong: #7461C9;
+  --fc-coral-bg: #FBEBE6;
+  --fc-coral-bd: #F2CABD;
+  --fc-coral-ink: #8A3B27;
+
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -60,6 +76,15 @@
   font-weight: 700;
   color: var(--text-main);
   margin: 0;
+}
+
+.fc-title svg {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 12px;
+  background: var(--fc-lav-bg);
+  border: 1px solid var(--fc-lav-bd);
+  color: var(--fc-lav-ink);
 }
 
 .fc-subtitle {
@@ -158,8 +183,12 @@
   transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
 }
 
+.fc-card:focus-visible {
+  outline: 3px solid var(--fc-blue-ink);
+  outline-offset: 4px;
+}
+
 .fc-btn:focus-visible,
-.fc-card:focus-visible,
 .fc-link-btn:focus-visible,
 .fc-back-link:focus-visible {
   outline: 3px solid var(--text-main);
@@ -235,9 +264,9 @@
 }
 
 .fc-banner-info {
-  background: var(--accent-soft);
-  border: 1px solid var(--accent);
-  color: var(--text-main);
+  background: var(--fc-blue-bg);
+  border: 1px solid var(--fc-blue-bd);
+  color: var(--fc-blue-ink);
 }
 
 .fc-loading {
@@ -275,7 +304,7 @@
   width: 36px;
   height: 36px;
   border: 3px solid var(--border-color);
-  border-top-color: var(--accent);
+  border-top-color: var(--fc-lav-strong);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
 }
@@ -294,7 +323,7 @@
 }
 
 .fc-progress {
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .fc-progress-row {
@@ -313,72 +342,162 @@
 
 .fc-progress-percent {
   font-size: var(--font-sm);
-  color: var(--text-muted);
+  color: var(--fc-lav-ink);
 }
 
 .fc-progress-track {
   height: 8px;
   border-radius: 999px;
-  background: var(--border-color-light);
-  border: 1px solid var(--border-color);
+  background: var(--fc-lav-bg);
+  border: 1px solid var(--fc-lav-bd);
   overflow: hidden;
 }
 
 .fc-progress-fill {
   height: 100%;
-  background: var(--primary);
+  background: var(--fc-lav-strong);
   border-radius: 999px;
   transition: width 0.25s ease;
 }
 
+/* The deck: the layers behind the card show how many cards are still to come. */
+.fc-deck {
+  position: relative;
+  perspective: 1100px;
+  margin: 0 10px 26px;
+}
+
+.fc-deck::before,
+.fc-deck::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--fc-blue-bd);
+  background: var(--fc-blue-bg);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 0;
+}
+
+.fc-deck::before {
+  transform: translateY(9px) scale(0.965);
+}
+
+.fc-deck::after {
+  transform: translateY(18px) scale(0.93);
+  background: var(--fc-lav-bg);
+  border-color: var(--fc-lav-bd);
+}
+
+.fc-remaining-1::before,
+.fc-remaining-2::before,
+.fc-remaining-2::after {
+  opacity: 1;
+}
+
 .fc-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 20px;
+  position: relative;
+  z-index: 1;
+  display: block;
   width: 100%;
   min-width: 0;
-  min-height: 280px;
-  padding: 28px;
+  padding: 0;
   text-align: left;
   font-family: inherit;
-  color: var(--text-main);
-  background: var(--bg-card-alt);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: var(--radius-xl);
   cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.fc-card:hover {
-  border-color: var(--border-color-hover);
-}
-
-.fc-card.is-answer {
-  background: var(--accent-soft);
-  border-color: var(--accent);
 }
 
 .fc-card-face {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 20px;
   min-width: 0;
-  animation: fadeIn 0.2s ease both;
+  min-height: 300px;
+  padding: 28px 30px;
+  border-radius: var(--radius-xl);
+  border: 1px solid;
+  box-shadow: var(--shadow-md);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  backface-visibility: hidden;
+}
+
+.fc-card.is-question .fc-card-face {
+  background: var(--fc-blue-bg);
+  border-color: var(--fc-blue-bd);
+  color: var(--fc-blue-ink);
+}
+
+.fc-card.is-answer .fc-card-face {
+  background: var(--fc-teal-bg);
+  border-color: var(--fc-teal-bd);
+  color: var(--fc-teal-ink);
+}
+
+.fc-card:hover .fc-card-face {
+  box-shadow: var(--shadow-lg);
+}
+
+/* Revealing / hiding flips the card; moving to another card slides it in. */
+.fc-card-face[data-motion="flip"] {
+  animation: fc-flip-in 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.fc-card-face[data-motion="slide"] {
+  animation: fc-slide-in 0.28s ease both;
+}
+
+@keyframes fc-flip-in {
+  from {
+    transform: rotateY(-90deg);
+    opacity: 0.4;
+  }
+  to {
+    transform: rotateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fc-slide-in {
+  from {
+    transform: translateX(18px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
 }
 
 .fc-card-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid currentColor;
   font-size: var(--font-caption);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-faint);
 }
 
 .fc-card-text {
+  flex: 1;
+  display: flex;
+  align-items: center;
   font-family: var(--font-display);
-  font-size: var(--font-question);
+  font-size: var(--font-h3);
   font-weight: 700;
   line-height: 1.4;
   white-space: pre-wrap;
@@ -388,29 +507,76 @@
 .fc-card.is-answer .fc-card-text {
   font-weight: 500;
   font-size: var(--font-lg);
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
 .fc-card-hint {
   font-size: var(--font-xs);
-  color: var(--text-muted);
+  opacity: 0.8;
 }
 
-.fc-last-note {
-  margin: 14px 0 0;
-  text-align: center;
+.fc-complete {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--fc-coral-bg);
+  border: 1px solid var(--fc-coral-bd);
+  color: var(--fc-coral-ink);
+}
+
+.fc-complete-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.fc-complete-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--font-md);
+}
+
+.fc-complete-text {
+  margin: 2px 0 0;
   font-size: var(--font-sm);
-  color: var(--text-muted);
+  line-height: 1.5;
 }
 
 .fc-nav {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr;
   gap: 12px;
-  margin-top: 18px;
 }
 
 .fc-nav .fc-btn {
-  flex: 1;
+  min-width: 0;
+}
+
+.fc-btn-secondary {
+  background: var(--bg-card);
+}
+
+.fc-btn-reveal {
+  background: var(--fc-blue-ink);
+  border-color: var(--fc-blue-ink);
+  color: #fff;
+}
+
+.fc-btn-reveal:hover:not(:disabled) {
+  background: #16315A;
+  transform: translateY(-1px);
+}
+
+.fc-btn-primary.fc-nav-next {
+  background: var(--fc-teal-ink);
+  border-color: var(--fc-teal-ink);
+}
+
+.fc-btn-primary.fc-nav-next:hover:not(:disabled) {
+  background: #0F3F39;
 }
 
 .fc-sr-only {
@@ -436,9 +602,18 @@
     padding: 24px 20px;
   }
 
-  .fc-card {
-    min-height: 240px;
+  .fc-card-face {
+    min-height: 260px;
     padding: 22px;
+  }
+
+  .fc-nav {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .fc-btn-reveal {
+    grid-column: 1 / -1;
+    order: -1;
   }
 }
 
@@ -455,9 +630,17 @@
     font-size: var(--font-h3);
   }
 
-  .fc-card {
-    min-height: 220px;
+  .fc-card-face {
+    min-height: 230px;
     padding: 18px;
+  }
+
+  .fc-card-text {
+    font-size: var(--font-h4);
+  }
+
+  .fc-deck {
+    margin: 0 6px 24px;
   }
 
   .fc-btn {
@@ -468,7 +651,10 @@
 @media (prefers-reduced-motion: reduce) {
   .fc-shell,
   .fc-card-face,
+  .fc-card-face[data-motion],
   .fc-progress-fill,
+  .fc-deck::before,
+  .fc-deck::after,
   .fc-spinner {
     animation: none;
     transition: none;

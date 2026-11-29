@@ -288,3 +288,72 @@ describe("empty and error states", () => {
     expect(apiMock.post).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("study view refinements", () => {
+  it("has an explicit Show answer button that reveals, and Show question that hides again", async () => {
+    await generate();
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(screen.getByText("A legal entity separate from its owners.")).toBeInTheDocument();
+    expect(screen.queryByText("What is a company?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show question" }));
+    expect(screen.getByText("What is a company?")).toBeInTheDocument();
+    expect(screen.queryByText("A legal entity separate from its owners.")).toBeNull();
+  });
+
+  it("the Show answer button and the card stay in sync", async () => {
+    await generate();
+    fireEvent.click(card());
+    expect(screen.getByRole("button", { name: "Show question" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show question" }));
+    expect(screen.getByRole("button", { name: "Show answer" })).toBeInTheDocument();
+  });
+
+  it("question and answer sides are visually distinct states", async () => {
+    await generate();
+    expect(card()).toHaveClass("is-question");
+    expect(screen.getByText("Question")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(card()).toHaveClass("is-answer");
+    expect(screen.getByText("Answer")).toBeInTheDocument();
+  });
+
+  it("flips on reveal and slides when moving to another card", async () => {
+    await generate();
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(document.querySelector(".fc-card-face")).toHaveAttribute("data-motion", "flip");
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    expect(document.querySelector(".fc-card-face")).toHaveAttribute("data-motion", "slide");
+  });
+
+  it("the deck stack reflects how many cards are left", async () => {
+    await generate();
+    expect(document.querySelector(".fc-deck")).toHaveClass("fc-remaining-2");
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    expect(document.querySelector(".fc-deck")).toHaveClass("fc-remaining-1");
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    expect(document.querySelector(".fc-deck")).toHaveClass("fc-remaining-0");
+  });
+
+  it("shows the completion message only on the last card, with the real card count", async () => {
+    await generate();
+    expect(document.querySelector(".fc-complete")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    expect(document.querySelector(".fc-complete")).toHaveTextContent("all 3 cards");
+  });
+
+  it("makes no extra network requests and has no rating controls (none exist in the product)", async () => {
+    await generate();
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    expect(apiMock.post).toHaveBeenCalledTimes(1); // only the generate call
+    expect(screen.queryByRole("button", { name: /easy|hard|again|good|know/i })).toBeNull();
+  });
+
+  it("Next becomes the highlighted action once the answer has been seen", async () => {
+    await generate();
+    expect(screen.getByRole("button", { name: /Next/ })).not.toHaveClass("fc-btn-primary");
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(screen.getByRole("button", { name: /Next/ })).toHaveClass("fc-btn-primary");
+  });
+});
