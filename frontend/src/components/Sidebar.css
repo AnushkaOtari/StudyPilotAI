@@ -14,7 +14,7 @@
   height: 100dvh;
   flex-shrink: 0;
   z-index: 10;
-  box-shadow: 2px 0 12px rgba(95, 90, 79, 0.02);
+  box-shadow: none;
   /* Fallback for very short screens: the whole sidebar scrolls rather than
      squeezing the lists to nothing. */
   overflow-x: hidden;
@@ -109,9 +109,9 @@
   justify-content: center;
   gap: 8px;
   width: 100%;
-  background: var(--accent);
-  color: var(--text-main);
-  border: 1px solid #F2D873;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1px solid var(--btn-primary-border);
   padding: 11px 16px;
   border-radius: var(--radius-md);
   font-family: var(--font-display);
@@ -119,13 +119,13 @@
   font-weight: 700;
   cursor: pointer;
   transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
-  box-shadow: 0 2px 8px rgba(248, 231, 161, 0.4);
+  box-shadow: var(--shadow-sm);
 }
 
 .new-chat-btn:hover {
-  background: var(--accent-hover);
+  background: var(--btn-primary-hover);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(248, 231, 161, 0.5);
+  box-shadow: var(--shadow-md);
 }
 
 .new-chat-btn:active {
@@ -297,7 +297,7 @@
   opacity: 1;
 }
 
-/* Active Highlight Style (Butter Yellow Soft Highlight) */
+/* Active item highlight */
 .chat-item-wrapper.active,
 .pdf-item-wrapper.active {
   background-color: var(--accent-light);

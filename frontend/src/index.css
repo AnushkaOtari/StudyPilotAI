@@ -1,29 +1,63 @@
 :root {
-  /* ---------------- Warm Academic Color Palette ---------------- */
-  --bg-main: #FFFDF5;         /* Warm background */
-  --bg-sidebar: #FFFFFF;      /* Clean white sidebar */
-  --bg-surface: #FFFFFF;      /* Pure white card surface */
-  --bg-card: #FFFFFF;         /* Card background */
-  --bg-card-alt: #FFFDF5;     /* Warm inset surface */
-  --bg-card-hover: #FFF8DD;   /* Soft yellow hover surface */
-  --bg-hover: rgba(248, 231, 161, 0.25); /* Subtle butter yellow wash */
+  /* ================= MONOCHROME DESIGN TOKENS =================
+     Single source of truth for the app theme. Component CSS should use these
+     tokens (never raw hex). Feature palettes (Mind Map, later Flashcards) are
+     scoped separately and do not read the accent family below. */
 
-  --accent: #F8E7A1;          /* Butter yellow accent */
-  --accent-hover: #F2DA76;    /* Hover state for butter yellow */
-  --accent-light: #FFF4C7;    /* Light butter yellow */
-  --accent-soft: #FFF8DD;     /* Soft yellow highlight */
-  --accent-glow: rgba(248, 231, 161, 0.35);
+  /* Brand greys */
+  --primary: #111111;         /* primary black */
+  --charcoal: #252525;        /* sidebar */
+  --dark-grey: #333333;       /* secondary dark grey */
 
-  --text-main: #111111;       /* Deep black readable text */
-  --text-muted: #5F5A4F;      /* Soft warm secondary text */
-  --text-faint: #8C867A;      /* Quiet metadata text */
+  /* Surfaces */
+  --bg-main: #F5F5F5;         /* main workspace */
+  --bg-sidebar: var(--charcoal);
+  --bg-surface: #FFFFFF;      /* cards, dialogs, panels */
+  --bg-card: #FFFFFF;
+  --bg-card-alt: #F5F5F5;     /* inset surface on white cards */
+  --bg-card-hover: #EEEEEE;
+  --bg-hover: #EEEEEE;
 
-  --border-color: #E9E4D5;    /* Clean warm subtle borders */
-  --border-color-light: #F4EFE2;
-  --border-color-hover: #D8D2C2;
+  /* Neutral emphasis family. Tints, selected states and borders only; filled
+     buttons use the --btn-* tokens below. */
+  --accent: #C8C8C8;
+  --accent-hover: #B3B3B3;
+  --accent-light: #EEEEEE;
+  --accent-soft: #F5F5F5;
+  --accent-glow: rgba(17, 17, 17, 0.10);
+
+  /* Text */
+  --text-main: #171717;
+  --text-muted: #858585;
+  --text-faint: #9A9A9A;
+
+  /* Borders */
+  --border-color: #E5E5E5;
+  --border-color-light: #EFEFEF;
+  --border-color-hover: #D4D4D4;
   --danger: #DC2626;
 
-  --scrollbar-thumb: #E9E4D5; /* Warm scrollbar thumb */
+  --scrollbar-thumb: #D4D4D4;
+  --scrollbar-thumb-hover: #B3B3B3;
+  --focus-ring: #111111;
+
+  /* Buttons */
+  --btn-primary-bg: var(--primary);
+  --btn-primary-text: #FFFFFF;
+  --btn-primary-hover: var(--dark-grey);
+  --btn-primary-border: var(--primary);
+  --btn-secondary-bg: #EEEEEE;
+  --btn-secondary-text: var(--text-main);
+  --btn-secondary-hover: #E5E5E5;
+  --btn-secondary-border: var(--border-color);
+
+  /* ---------------- Spacing ---------------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
 
   /* ---------------- Shape & Elevation ---------------- */
   --radius-sm: 8px;
@@ -31,9 +65,9 @@
   --radius-lg: 16px;
   --radius-xl: 22px;
 
-  --shadow-sm: 0 2px 8px rgba(95, 90, 79, 0.04);
-  --shadow-md: 0 6px 20px rgba(95, 90, 79, 0.06);
-  --shadow-lg: 0 12px 36px rgba(95, 90, 79, 0.08);
+  --shadow-sm: 0 1px 3px rgba(17, 17, 17, 0.05);
+  --shadow-md: 0 4px 14px rgba(17, 17, 17, 0.06);
+  --shadow-lg: 0 10px 30px rgba(17, 17, 17, 0.08);
 
   /* ---------------- Typography ---------------- */
   --font-display: 'Nuova Volte', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -74,6 +108,95 @@
   --font-input: 15px;
   --font-label: 14px;         /* uppercase section labels */
   --font-form-label: 16px;    /* labels above form fields */
+}
+
+/* ---------------- Scoped themes ----------------
+   Dark sidebar: the sidebar re-points the same tokens to dark values, so
+   Sidebar.css keeps using var(--...) with no per-rule overrides. */
+.sidebar {
+  --bg-sidebar: var(--charcoal);
+  --bg-surface: #2E2E2E;
+  --bg-card: #2E2E2E;
+  --bg-card-alt: #2E2E2E;
+  --bg-card-hover: var(--dark-grey);
+  --bg-hover: rgba(255, 255, 255, 0.08);
+  --accent: rgba(255, 255, 255, 0.22);
+  --accent-hover: rgba(255, 255, 255, 0.30);
+  --accent-light: rgba(255, 255, 255, 0.12);
+  --accent-soft: rgba(255, 255, 255, 0.07);
+  --accent-glow: rgba(255, 255, 255, 0.15);
+  --text-main: #F5F5F5;
+  --text-muted: #A3A3A3;
+  --text-faint: #8A8A8A;
+  --border-color: #3D3D3D;
+  --border-color-light: #333333;
+  --border-color-hover: #555555;
+  --danger: #F87171;
+  --scrollbar-thumb: #4A4A4A;
+  --scrollbar-thumb-hover: #666666;
+  --focus-ring: #FFFFFF;
+  --btn-primary-bg: #FFFFFF;
+  --btn-primary-text: #111111;
+  --btn-primary-hover: #E5E5E5;
+  --btn-primary-border: #FFFFFF;
+  color-scheme: dark;
+}
+
+/* The settings dialog is rendered inside the sidebar element, so it takes the
+   light tokens back. */
+.settings-overlay {
+  --bg-surface: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-card-alt: #F5F5F5;
+  --bg-card-hover: #EEEEEE;
+  --bg-hover: #EEEEEE;
+  --accent: #C8C8C8;
+  --accent-hover: #B3B3B3;
+  --accent-light: #EEEEEE;
+  --accent-soft: #F5F5F5;
+  --accent-glow: rgba(17, 17, 17, 0.10);
+  --text-main: #171717;
+  --text-muted: #858585;
+  --text-faint: #9A9A9A;
+  --border-color: #E5E5E5;
+  --border-color-light: #EFEFEF;
+  --border-color-hover: #D4D4D4;
+  --danger: #DC2626;
+  --focus-ring: #111111;
+  --btn-primary-bg: var(--primary);
+  --btn-primary-text: #FFFFFF;
+  --btn-primary-hover: var(--dark-grey);
+  --btn-primary-border: var(--primary);
+  color-scheme: light;
+}
+
+/* Mind Map exception: the Mind Map keeps its original colours. Its CSS reads
+   the shared token names, so this scope pins them to their previous values.
+   Do not edit these without the Mind Map owner's approval. */
+.mindmap-panel,
+.concept-details {
+  --bg-main: #FFFDF5;
+  --bg-surface: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-card-alt: #FFFDF5;
+  --bg-card-hover: #FFF8DD;
+  --bg-hover: rgba(248, 231, 161, 0.25);
+  --accent: #F8E7A1;
+  --accent-hover: #F2DA76;
+  --accent-light: #FFF4C7;
+  --accent-soft: #FFF8DD;
+  --accent-glow: rgba(248, 231, 161, 0.35);
+  --text-main: #111111;
+  --text-muted: #5F5A4F;
+  --text-faint: #8C867A;
+  --border-color: #E9E4D5;
+  --border-color-light: #F4EFE2;
+  --border-color-hover: #D8D2C2;
+  --shadow-sm: 0 2px 8px rgba(95, 90, 79, 0.04);
+  --shadow-md: 0 6px 20px rgba(95, 90, 79, 0.06);
+  --shadow-lg: 0 12px 36px rgba(95, 90, 79, 0.08);
+  --focus-ring: #111111;
+  color: #111111; /* inherited text colour is pinned too, not only the tokens */
 }
 
 * {
@@ -169,7 +292,7 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--text-main);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -190,7 +313,7 @@ select:focus-visible,
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #D8D2C2;
+  background: var(--scrollbar-thumb-hover);
 }
 
 /* ---------------- Keyframes ---------------- */

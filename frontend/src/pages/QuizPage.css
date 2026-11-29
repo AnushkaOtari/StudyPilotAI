@@ -98,9 +98,9 @@
 
 .btn-primary {
   width: 100%;
-  background: var(--accent);
-  color: var(--text-main);
-  border: 1px solid #F2D873;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1px solid var(--btn-primary-border);
   padding: 13px 20px;
   border-radius: var(--radius-sm);
   font-family: var(--font-display);
@@ -115,7 +115,7 @@
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--btn-primary-hover);
   transform: translateY(-1px);
 }
 

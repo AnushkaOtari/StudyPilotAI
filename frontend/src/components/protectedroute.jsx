@@ -11,8 +11,8 @@ export const ProtectedRoute = ({ children }) => {
         justifyContent: "center",
         alignItems: "center",
         height: "100dvh",
-        background: "#FFFDF5",
-        color: "#111111",
+        background: "var(--bg-main)",
+        color: "var(--text-main)",
         fontFamily: "'Lancelot', serif"
       }}>
         <div style={{
@@ -24,8 +24,8 @@ export const ProtectedRoute = ({ children }) => {
           <div style={{
             width: "40px",
             height: "40px",
-            border: "3px solid #E9E4D5",
-            borderTop: "3px solid #F8E7A1",
+            border: "3px solid var(--border-color)",
+            borderTop: "3px solid var(--primary)",
             borderRadius: "50%",
             animation: "spin 1s linear infinite"
           }} />

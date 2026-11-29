@@ -36,7 +36,7 @@
 }
 
 .view-tab.active {
-  border-bottom-color: var(--accent-hover);
+  border-bottom-color: var(--primary);
   color: var(--text-main);
 }
 

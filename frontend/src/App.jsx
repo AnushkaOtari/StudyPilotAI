@@ -6,6 +6,7 @@ import Register from "./pages/register.jsx";
 import StudyPilot from "./pages/StudyPilot.jsx";
 import ProgressPage from "./pages/ProgressPage.jsx";
 import ProgressTopicPage from "./pages/ProgressTopicPage.jsx";
+import AdaptivePage from "./pages/AdaptivePage.jsx";
 
 import ProtectedRoute from "./components/protectedroute.jsx";
 import { useAuth } from "./hooks/useAuth";
@@ -21,8 +22,8 @@ function App() {
           justifyContent: "center",
           alignItems: "center",
           height: "100dvh",
-          background: "#FFFDF5",
-          color: "#111111",
+          background: "var(--bg-main)",
+          color: "var(--text-main)",
           fontFamily: "'Nuova Volte', sans-serif",
         }}
       >
@@ -38,8 +39,8 @@ function App() {
             style={{
               width: "40px",
               height: "40px",
-              border: "3px solid #E9E4D5",
-              borderTop: "3px solid #F8E7A1",
+              border: "3px solid var(--border-color)",
+              borderTop: "3px solid var(--primary)",
               borderRadius: "50%",
               animation: "spin 0.9s linear infinite",
             }}
@@ -115,6 +116,15 @@ function App() {
         element={
           <ProtectedRoute>
             <ProgressTopicPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/adaptive"
+        element={
+          <ProtectedRoute>
+            <AdaptivePage />
           </ProtectedRoute>
         }
       />

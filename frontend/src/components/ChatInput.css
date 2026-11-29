@@ -49,10 +49,10 @@
   width: 42px;
   height: 42px;
   flex-shrink: 0;
-  border: 1px solid #F2D873;
+  border: 1px solid var(--btn-primary-border);
   border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--text-main);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   cursor: pointer;
   display: flex;
   justify-content: center;
@@ -61,7 +61,7 @@
 }
 
 .send-btn:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--btn-primary-hover);
   transform: translateY(-1px);
 }
 

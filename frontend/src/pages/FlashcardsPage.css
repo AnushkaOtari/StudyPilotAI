@@ -167,12 +167,13 @@
 }
 
 .fc-btn-primary {
-  background: var(--accent);
-  border-color: #F2D873;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border-color: var(--btn-primary-border);
 }
 
 .fc-btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--btn-primary-hover);
   transform: translateY(-1px);
 }
 
@@ -325,7 +326,7 @@
 
 .fc-progress-fill {
   height: 100%;
-  background: var(--accent-hover);
+  background: var(--primary);
   border-radius: 999px;
   transition: width 0.25s ease;
 }

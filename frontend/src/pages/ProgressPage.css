@@ -236,7 +236,7 @@
 
 .pp-meter-fill {
   height: 100%;
-  background: var(--accent-hover);
+  background: var(--primary);
   border-radius: 999px;
   transition: width 0.5s ease;
 }
@@ -337,7 +337,7 @@
 
 .pp-badge-level {
   background: var(--accent-light);
-  border-color: #F2D873;
+  border-color: var(--border-color-hover);
   color: var(--text-main);
 }
 
@@ -531,7 +531,7 @@
 .pp-bar-fill {
   display: block;
   height: 100%;
-  background: var(--accent-hover);
+  background: var(--primary);
   border-radius: 999px;
 }
 
@@ -593,12 +593,13 @@
 }
 
 .pp-btn-primary {
-  background: var(--accent);
-  border-color: #F2D873;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border-color: var(--btn-primary-border);
 }
 
 .pp-btn-primary:hover {
-  background: var(--accent-hover);
+  background: var(--btn-primary-hover);
   transform: translateY(-1px);
 }
 
@@ -614,7 +615,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(248, 231, 161, 0.35), transparent);
+  background: linear-gradient(90deg, transparent, rgba(17, 17, 17, 0.06), transparent);
   transform: translateX(-100%);
   animation: pp-shimmer 1.4s ease-in-out infinite;
 }

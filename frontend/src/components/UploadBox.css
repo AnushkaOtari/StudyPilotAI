@@ -113,9 +113,9 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  background: var(--accent);
-  color: var(--text-main);
-  border: 1px solid #F2D873;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1px solid var(--btn-primary-border);
   border-radius: var(--radius-sm);
   font-family: var(--font-display);
   font-size: var(--font-button);
@@ -125,7 +125,7 @@
 }
 
 .upload-btn:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--btn-primary-hover);
   transform: translateY(-1px);
 }
 
@@ -310,9 +310,9 @@
 }
 
 .status-processing {
-  background: #e8f0fe;
-  color: #1a73e8;
-  border: 1px solid #d2e3fc;
+  background: var(--accent-light);
+  color: var(--text-main);
+  border: 1px solid var(--border-color-hover);
 }
 
 .status-waiting {
