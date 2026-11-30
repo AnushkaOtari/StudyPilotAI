@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Activity,
   ArrowLeft,
   ChartNoAxesCombined,
   ChevronRight,
-  Lightbulb,
   Minus,
   RefreshCw,
   Sparkles,
@@ -19,7 +17,6 @@ import {
   getProgressDashboard,
 } from "../services/progressservice";
 import {
-  EVIDENCE_SOURCE_LABELS,
   EVIDENCE_TYPE_LABELS,
   LEVEL_ORDER,
   NOT_ENOUGH_DATA,
@@ -34,11 +31,16 @@ import {
   humanize,
   isNum,
   progressErrorMessage,
+  timelineBuckets,
   topicPath,
   trendDeltaText,
   trendInfo,
 } from "../utils/progress";
+import ProgressRing from "../components/progress/ProgressRing";
+import ActivityChart from "../components/progress/ActivityChart";
 import "./ProgressPage.css";
+
+const TOPICS_COLLAPSED = 6; // long topic lists start short; the rest is one click away
 
 /* ---------------------------------------------------------------- pieces */
 
@@ -63,6 +65,7 @@ function Badge({ children, tone = "neutral" }) {
   return <span className={`pp-badge pp-badge-${tone}`}>{children}</span>;
 }
 
+// Status is carried by the icon and the word, never by colour alone.
 function TrendBadge({ trend }) {
   const info = trendInfo(trend);
   const Icon =
@@ -81,7 +84,7 @@ function SectionHeading({ id, icon: Icon, title, hint }) {
   return (
     <div className="pp-section-head">
       <h2 id={id} className="pp-section-title">
-        {Icon && <Icon size={18} aria-hidden="true" />}
+        {Icon && <Icon size={17} aria-hidden="true" />}
         {title}
       </h2>
       {hint && <p className="pp-section-hint">{hint}</p>}
@@ -89,6 +92,8 @@ function SectionHeading({ id, icon: Icon, title, hint }) {
   );
 }
 
+// The name is the link; its ::after covers the whole row, so the entire row is
+// one click target and keyboard users still get a single, clearly labelled stop.
 function TopicName({ topicId, name }) {
   const path = topicPath(topicId);
   if (!path) return <span className="pp-topic-name">{name}</span>;
@@ -97,6 +102,43 @@ function TopicName({ topicId, name }) {
       {name}
       <ChevronRight size={15} aria-hidden="true" />
     </Link>
+  );
+}
+
+function Reasons({ reasons, summary = "Why?" }) {
+  if (!Array.isArray(reasons) || reasons.length === 0) return null;
+  return (
+    <details className="pp-details">
+      <summary>{summary}</summary>
+      <ul className="pp-reasons">
+        {reasons.map((reason, i) => (
+          <li key={i}>{reason}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function PeriodFilter({ value, onChange }) {
+  return (
+    <div className="pp-period">
+      <span className="pp-period-label" id="pp-period-label">
+        Period
+      </span>
+      <div className="pp-seg" role="group" aria-labelledby="pp-period-label">
+        {PROGRESS_PERIODS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className={`pp-seg-btn${value === option.value ? " is-selected" : ""}`}
+            aria-pressed={value === option.value}
+            onClick={() => onChange(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -111,10 +153,7 @@ function LoadingState() {
         <div className="pp-card pp-skeleton pp-skeleton-tall" />
       </div>
       <div className="pp-card pp-skeleton pp-skeleton-block" aria-hidden="true" />
-      <div className="pp-grid-two" aria-hidden="true">
-        <div className="pp-card pp-skeleton pp-skeleton-block" />
-        <div className="pp-card pp-skeleton pp-skeleton-block" />
-      </div>
+      <div className="pp-card pp-skeleton pp-skeleton-block" aria-hidden="true" />
     </div>
   );
 }
@@ -161,9 +200,10 @@ function RequirementsNote({ requirements }) {
   }
   if (parts.length === 0) return null;
   return (
-    <p className="pp-note">
-      A topic gets a mastery score once it has {parts.join(", ")}.
-    </p>
+    <details className="pp-details">
+      <summary>What is needed for a score?</summary>
+      <p className="pp-note">A topic gets a mastery score once it has {parts.join(", ")}.</p>
+    </details>
   );
 }
 
@@ -176,20 +216,31 @@ function OverallCard({ overall, change, period, requirements }) {
 
   return (
     <section className="pp-card" aria-labelledby="pp-overall-title">
-      <SectionHeading
-        id="pp-overall-title"
-        title="Overall mastery"
-        hint="Long-term understanding across your topics."
-      />
+      <SectionHeading id="pp-overall-title" title="Overall mastery" hint="Long-term understanding." />
 
       {hasScore ? (
-        <>
-          <div className="pp-bigstat">
-            <span className="pp-bigstat-value">{formatPercent(overall.mastery)}</span>
+        <div className="pp-overall-body">
+          <ProgressRing value={overall.mastery} label="Overall mastery">
+            {formatPercent(overall.mastery)}
+          </ProgressRing>
+          <div className="pp-overall-meta">
             {overall.level && <Badge tone="level">{humanize(overall.level)}</Badge>}
+            {total > 0 && (
+              <p className="pp-muted">
+                {overall.topics_with_mastery ?? 0} of {total} topic{total === 1 ? "" : "s"} measured
+              </p>
+            )}
+            {levels.length > 0 && (
+              <ul className="pp-chips" aria-label="Topics by mastery level">
+                {levels.map((level) => (
+                  <li key={level} className="pp-chip">
+                    <strong>{overall.by_level[level]}</strong> {level}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          <MeterBar value={overall.mastery} label="Overall mastery" />
-        </>
+        </div>
       ) : (
         <div className="pp-unavailable">
           <p className="pp-unavailable-title">{NOT_ENOUGH_DATA}</p>
@@ -202,24 +253,13 @@ function OverallCard({ overall, change, period, requirements }) {
               score).
             </p>
           )}
+          {total > 0 && (
+            <p className="pp-muted">
+              {overall.topics_with_mastery ?? 0} of {total} topic{total === 1 ? "" : "s"} measured
+            </p>
+          )}
           <RequirementsNote requirements={requirements} />
         </div>
-      )}
-
-      {total > 0 && (
-        <p className="pp-muted pp-coverage">
-          {overall.topics_with_mastery ?? 0} of {total} topic{total === 1 ? "" : "s"} measured
-        </p>
-      )}
-
-      {levels.length > 0 && (
-        <ul className="pp-chips" aria-label="Topics by mastery level">
-          {levels.map((level) => (
-            <li key={level} className="pp-chip">
-              <strong>{overall.by_level[level]}</strong> {level}
-            </li>
-          ))}
-        </ul>
       )}
 
       <div className="pp-change">
@@ -252,7 +292,7 @@ function RecentCard({ recent }) {
       <SectionHeading
         id="pp-recent-title"
         title="Recent performance"
-        hint="How you answered new questions lately. Separate from overall mastery."
+        hint="New questions lately. Separate from overall mastery."
       />
       {hasScore ? (
         <>
@@ -276,9 +316,72 @@ function RecentCard({ recent }) {
   );
 }
 
+/* -------------------------------------------------------------- activity */
+
+function ActivitySection({ activity, period }) {
+  const summary = activity?.summary || {};
+  const total = isNum(summary.total) ? summary.total : 0;
+  const phrase = PERIOD_PHRASES[period?.name] || "the selected period";
+  const byType = countRows(summary.by_type, EVIDENCE_TYPE_LABELS);
+  const maxType = Math.max(1, ...byType.map((row) => row.count));
+  const buckets = timelineBuckets(activity);
+  const showChart = buckets.length >= 2 && buckets.some((b) => b.total > 0);
+
+  const tiles = [
+    { label: "Answers & checks", value: summary.total },
+    { label: "Active days", value: summary.active_days },
+    { label: "Study sessions", value: summary.study_occasions },
+    { label: "Counted toward mastery", value: summary.counts_toward_mastery },
+  ].filter((tile) => isNum(tile.value));
+
+  return (
+    <section className="pp-card" aria-labelledby="pp-activity-title">
+      <SectionHeading id="pp-activity-title" title="Learning activity" hint={`Your activity in ${phrase}.`} />
+      {total === 0 ? (
+        <p className="pp-empty">No quiz, flashcard or chat activity recorded in this period.</p>
+      ) : (
+        <>
+          <dl className="pp-tiles">
+            {tiles.map((tile) => (
+              <div key={tile.label} className="pp-tile">
+                <dd className="pp-tile-value">{tile.value}</dd>
+                <dt className="pp-tile-label">{tile.label}</dt>
+              </div>
+            ))}
+          </dl>
+
+          {showChart && <ActivityChart buckets={buckets} granularity={activity.granularity} />}
+
+          {byType.length > 0 && (
+            <ul className="pp-bars" aria-label="Activity by type">
+              {byType.map((row) => (
+                <li key={row.key} className="pp-bar-row">
+                  <span className="pp-bar-label">{row.label}</span>
+                  <span className="pp-bar-track" aria-hidden="true">
+                    <span className="pp-bar-fill" style={{ width: `${(row.count / maxType) * 100}%` }} />
+                  </span>
+                  <span className="pp-bar-count">{row.count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {isNum(summary.not_mastery_evidence) && summary.not_mastery_evidence > 0 && (
+            <p className="pp-muted pp-sources">
+              {summary.not_mastery_evidence} recorded item
+              {summary.not_mastery_evidence === 1 ? " does" : "s do"} not count toward mastery
+              (for example skipped questions, difficulty signals or quick checks).
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 /* ---------------------------------------------------------------- topics */
 
-function TopicCard({ topic }) {
+function TopicRow({ topic }) {
   const hasScore = topic.status === "ok" && isNum(topic.mastery);
   const conf = confidenceLabel(topic.confidence);
   const recent = topic.recent_performance;
@@ -291,7 +394,6 @@ function TopicCard({ topic }) {
         <TopicName topicId={topic.topic_id} name={topic.topic} />
         <div className="pp-badges">
           {hasScore && topic.level && <Badge tone="level">{humanize(topic.level)}</Badge>}
-          {conf && <Badge>{conf}</Badge>}
           <TrendBadge trend={topic.trend} />
         </div>
       </div>
@@ -305,10 +407,11 @@ function TopicCard({ topic }) {
         <p className="pp-muted pp-topic-nodata">{NOT_ENOUGH_DATA}</p>
       )}
 
-      {(recentOk || lastActive) && (
+      {(recentOk || lastActive || conf) && (
         <p className="pp-topic-meta">
           {recentOk && <span>Recent accuracy {formatPercent(recent.accuracy)}</span>}
           {lastActive && <span>Last practised {lastActive}</span>}
+          {conf && hasScore && <span>{conf}</span>}
         </p>
       )}
     </li>
@@ -316,29 +419,45 @@ function TopicCard({ topic }) {
 }
 
 function TopicsSection({ topics }) {
+  const [showAll, setShowAll] = useState(false);
+  const collapsible = topics.length > TOPICS_COLLAPSED;
+  const visible = collapsible && !showAll ? topics.slice(0, TOPICS_COLLAPSED) : topics;
+
   return (
     <section className="pp-card" aria-labelledby="pp-topics-title">
       <SectionHeading
         id="pp-topics-title"
         title="Topic mastery"
-        hint="Each topic's long-term mastery, how sure we are, and where it is heading."
+        hint="Select a topic to open it."
       />
       {topics.length === 0 ? (
         <p className="pp-empty">
           No topics yet. Topics appear here once you answer quiz or flashcard questions.
         </p>
       ) : (
-        <ul className="pp-topic-list">
-          {topics.map((topic, index) => (
-            <TopicCard key={topic.topic_id || `${topic.topic}-${index}`} topic={topic} />
-          ))}
-        </ul>
+        <>
+          <ul className="pp-topic-list">
+            {visible.map((topic, index) => (
+              <TopicRow key={topic.topic_id || `${topic.topic}-${index}`} topic={topic} />
+            ))}
+          </ul>
+          {collapsible && (
+            <button
+              type="button"
+              className="pp-btn pp-btn-block"
+              aria-expanded={showAll}
+              onClick={() => setShowAll((value) => !value)}
+            >
+              {showAll ? "Show fewer topics" : `Show all ${topics.length} topics`}
+            </button>
+          )}
+        </>
       )}
     </section>
   );
 }
 
-function FocusList({ title, hint, items, emptyText, icon, kind }) {
+function FocusList({ title, hint, items, emptyText, icon }) {
   return (
     <section className="pp-card" aria-label={title}>
       <SectionHeading icon={icon} title={title} hint={hint} />
@@ -356,92 +475,13 @@ function FocusList({ title, hint, items, emptyText, icon, kind }) {
                 </div>
                 <div className="pp-badges">
                   {hasScore && item.level && <Badge tone="level">{humanize(item.level)}</Badge>}
-                  {kind === "improved" && <TrendBadge trend={item.trend} />}
+                  <TrendBadge trend={item.trend} />
                 </div>
-                {Array.isArray(item.reasons) && item.reasons.length > 0 && (
-                  <ul className="pp-reasons">
-                    {item.reasons.map((reason, i) => (
-                      <li key={i}>{reason}</li>
-                    ))}
-                  </ul>
-                )}
+                <Reasons reasons={item.reasons} />
               </li>
             );
           })}
         </ul>
-      )}
-    </section>
-  );
-}
-
-/* -------------------------------------------------------------- activity */
-
-function ActivitySection({ activity, period }) {
-  const summary = activity?.summary || {};
-  const total = isNum(summary.total) ? summary.total : 0;
-  const phrase = PERIOD_PHRASES[period?.name] || "the selected period";
-  const byType = countRows(summary.by_type, EVIDENCE_TYPE_LABELS);
-  const bySource = countRows(summary.by_source, EVIDENCE_SOURCE_LABELS);
-  const maxType = Math.max(1, ...byType.map((row) => row.count));
-
-  const tiles = [
-    { label: "Answers & checks", value: summary.total },
-    { label: "Active days", value: summary.active_days },
-    { label: "Study sessions", value: summary.study_occasions },
-    { label: "Counted toward mastery", value: summary.counts_toward_mastery },
-  ].filter((tile) => isNum(tile.value));
-
-  return (
-    <section className="pp-card" aria-labelledby="pp-activity-title">
-      <SectionHeading
-        id="pp-activity-title"
-        icon={Activity}
-        title="Learning activity"
-        hint={`What you did in ${phrase}.`}
-      />
-      {total === 0 ? (
-        <p className="pp-empty">No quiz, flashcard or chat activity recorded in this period.</p>
-      ) : (
-        <>
-          <dl className="pp-tiles">
-            {tiles.map((tile) => (
-              <div key={tile.label} className="pp-tile">
-                <dt className="pp-tile-label">{tile.label}</dt>
-                <dd className="pp-tile-value">{tile.value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          {byType.length > 0 && (
-            <ul className="pp-bars" aria-label="Activity by type">
-              {byType.map((row) => (
-                <li key={row.key} className="pp-bar-row">
-                  <span className="pp-bar-label">{row.label}</span>
-                  <span className="pp-bar-track" aria-hidden="true">
-                    <span
-                      className="pp-bar-fill"
-                      style={{ width: `${(row.count / maxType) * 100}%` }}
-                    />
-                  </span>
-                  <span className="pp-bar-count">{row.count}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {bySource.length > 0 && (
-            <p className="pp-muted pp-sources">
-              From: {bySource.map((row) => `${row.label} (${row.count})`).join(" · ")}
-            </p>
-          )}
-          {isNum(summary.not_mastery_evidence) && summary.not_mastery_evidence > 0 && (
-            <p className="pp-muted pp-sources">
-              {summary.not_mastery_evidence} recorded item
-              {summary.not_mastery_evidence === 1 ? " does" : "s do"} not count toward mastery
-              (for example skipped questions or difficulty signals).
-            </p>
-          )}
-        </>
       )}
     </section>
   );
@@ -454,9 +494,8 @@ function RecommendationsSection({ recommendations }) {
     <section className="pp-card" aria-labelledby="pp-recs-title">
       <SectionHeading
         id="pp-recs-title"
-        icon={Lightbulb}
         title="Recommendations"
-        hint="Suggestions based on your own results, with the reasons behind them."
+        hint="Based on your own results."
       />
       {recommendations.length === 0 ? (
         <p className="pp-empty">
@@ -471,20 +510,13 @@ function RecommendationsSection({ recommendations }) {
                 <div className="pp-rec-top">
                   <TopicName topicId={rec.topic_id} name={rec.topic} />
                   <div className="pp-badges">
-                    <Badge tone={rec.priority === "high" ? "declining" : "neutral"}>
+                    <Badge tone={rec.priority === "high" ? "strong" : "neutral"}>
                       {RECOMMENDATION_LABELS[rec.type] || humanize(rec.type)}
                     </Badge>
                     {rec.priority && <Badge>{humanize(rec.priority)} priority</Badge>}
                     {conf && <Badge>{conf}</Badge>}
                   </div>
                 </div>
-                {Array.isArray(rec.reasons) && rec.reasons.length > 0 && (
-                  <ul className="pp-reasons">
-                    {rec.reasons.map((reason, i) => (
-                      <li key={i}>{reason}</li>
-                    ))}
-                  </ul>
-                )}
                 {Array.isArray(rec.suggested_actions) && rec.suggested_actions.length > 0 && (
                   <ul className="pp-actions">
                     {rec.suggested_actions.map((action, i) => (
@@ -492,6 +524,7 @@ function RecommendationsSection({ recommendations }) {
                     ))}
                   </ul>
                 )}
+                <Reasons reasons={rec.reasons} summary="Why this is suggested" />
               </li>
             );
           })}
@@ -528,12 +561,13 @@ function Dashboard({ data }) {
         <RecentCard recent={data.recent_performance} />
       </div>
 
+      <ActivitySection activity={data.activity} period={data.period} />
+
       <TopicsSection topics={topics} />
 
       <div className="pp-grid-two">
         <FocusList
           icon={TriangleAlert}
-          kind="attention"
           title="Needs attention"
           hint="Low mastery or a declining trend."
           items={asArray(data.attention)}
@@ -545,9 +579,8 @@ function Dashboard({ data }) {
         />
         <FocusList
           icon={TrendingUp}
-          kind="improved"
           title="Improved"
-          hint="Topics trending upward in this period."
+          hint="Trending upward in this period."
           items={asArray(data.improved)}
           emptyText={
             noTopics
@@ -557,7 +590,6 @@ function Dashboard({ data }) {
         />
       </div>
 
-      <ActivitySection activity={data.activity} period={data.period} />
       <RecommendationsSection recommendations={asArray(data.recommendations)} />
 
       {updated && <p className="pp-updated">Updated {updated}</p>}
@@ -604,29 +636,10 @@ function ProgressPage() {
               <ChartNoAxesCombined size={26} aria-hidden="true" />
               Learning Progress
             </h1>
-            <p className="pp-subtitle">
-              See how well you know your study topics, how you have been doing lately, and what
-              to practise next.
-            </p>
+            <p className="pp-subtitle">Your mastery, recent activity and what to revisit next.</p>
           </div>
 
-          <div className="pp-period">
-            <label htmlFor="pp-period-select" className="pp-period-label">
-              Period
-            </label>
-            <select
-              id="pp-period-select"
-              className="pp-select"
-              value={period}
-              onChange={(event) => setPeriod(event.target.value)}
-            >
-              {PROGRESS_PERIODS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <PeriodFilter value={period} onChange={setPeriod} />
         </header>
 
         <main className="pp-main" aria-busy={loading}>

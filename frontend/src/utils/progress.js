@@ -93,6 +93,9 @@ export const EVIDENCE_TYPE_LABELS = {
   flashcard_recall: "Flashcard ratings",
   understanding_check: "Understanding checks",
   difficulty_signal: "Difficulty signals",
+  // The quick check after a personalised explanation. The backend stores it
+  // without a score and the mastery engine ignores it.
+  adaptive_check: "Quick checks after explanations (not part of mastery)",
 };
 
 export const EVIDENCE_SOURCE_LABELS = {
@@ -134,3 +137,25 @@ export function progressErrorMessage(error) {
   }
   return "We couldn't load your progress right now. Please try again.";
 }
+
+// Short date for chart captions, e.g. "27 Nov". Null when the value is unusable.
+export function formatShortDate(value) {
+  const date = parseServerDate(value);
+  return date ? date.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : null;
+}
+
+// Activity per time bucket, exactly as the backend counted it
+// (dashboard.activity.timeline). Nothing is filled in or smoothed.
+export function timelineBuckets(activity) {
+  const raw = Array.isArray(activity?.timeline) ? activity.timeline : [];
+  return raw
+    .filter((bucket) => bucket && isNum(bucket.total) && bucket.total >= 0)
+    .map((bucket) => ({
+      from: bucket.from,
+      to: bucket.to,
+      total: bucket.total,
+      counted: isNum(bucket.counts_toward_mastery) ? bucket.counts_toward_mastery : null,
+    }));
+}
+
+export const GRANULARITY_LABELS = { day: "day", week: "week", month: "month" };

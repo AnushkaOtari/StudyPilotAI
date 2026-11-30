@@ -145,7 +145,7 @@ describe("ProgressPage data", () => {
   });
 });
 
-describe("ProgressPage period selector", () => {
+describe("ProgressPage period filter", () => {
   it("refetches for the new period and hides the old period's data meanwhile", async () => {
     let resolveSecond;
     apiMock.get
@@ -154,7 +154,7 @@ describe("ProgressPage period selector", () => {
     renderPage();
     await screen.findByText("68.5%");
 
-    fireEvent.change(screen.getByLabelText("Period"), { target: { value: "7d" } });
+    fireEvent.click(screen.getByRole("button", { name: "7 days" }));
 
     expect(screen.queryByText("68.5%")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toBeInTheDocument();
@@ -171,7 +171,7 @@ describe("ProgressPage period selector", () => {
       .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r; }))
       .mockResolvedValueOnce({ data: dashboard({ overall: { ...dashboard().overall, mastery: 90 } }) });
     renderPage();
-    fireEvent.change(screen.getByLabelText("Period"), { target: { value: "90d" } });
+    fireEvent.click(screen.getByRole("button", { name: "90 days" }));
     expect(await screen.findByText("90%")).toBeInTheDocument();
     resolveFirst({ data: dashboard() });
     await Promise.resolve();
@@ -223,5 +223,148 @@ describe("Progress navigation", () => {
   it("topic links land on the placeholder, not the catch-all redirect", () => {
     render(<MemoryRouter initialEntries={["/progress/topics/t1"]}><App /></MemoryRouter>);
     expect(screen.getByText("Topic details are coming soon")).toBeInTheDocument();
+  });
+});
+
+const withTimeline = () =>
+  dashboard({
+    activity: {
+      granularity: "week",
+      summary: { total: 9, by_source: {}, by_type: { quiz_answer: 7, adaptive_check: 2 }, by_outcome: {}, counts_toward_mastery: 7, not_mastery_evidence: 2, distinct_sessions: 3, active_days: 3, study_occasions: 3 },
+      timeline: [
+        { from: "2026-11-01T00:00:00", to: "2026-11-08T00:00:00", total: 2, by_type: {}, counts_toward_mastery: 2 },
+        { from: "2026-11-08T00:00:00", to: "2026-11-15T00:00:00", total: 0, by_type: {}, counts_toward_mastery: 0 },
+        { from: "2026-11-15T00:00:00", to: "2026-11-22T00:00:00", total: 7, by_type: {}, counts_toward_mastery: 5 },
+      ],
+    },
+  });
+
+describe("Progress dashboard refinement", () => {
+  it("period filter is a labelled group of buttons with the current period pressed", async () => {
+    apiMock.get.mockResolvedValue({ data: dashboard() });
+    renderPage();
+    await screen.findByText("68.5%");
+    const group = screen.getByRole("group", { name: "Period" });
+    const buttons = within(group).getAllByRole("button").map((b) => b.textContent);
+    expect(buttons).toEqual(["7 days", "30 days", "90 days", "All time"]);
+    expect(within(group).getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(group).getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(within(group).getByRole("button", { name: "All time" }));
+    expect(apiMock.get).toHaveBeenLastCalledWith("/learning/progress/dashboard", expect.objectContaining({ params: { period: "all" } }));
+    expect(within(screen.getByRole("group", { name: "Period" })).getByRole("button", { name: "All time" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shows the overall mastery as a ring with the real value", async () => {
+    apiMock.get.mockResolvedValue({ data: dashboard() });
+    renderPage();
+    const overall = await screen.findByRole("region", { name: "Overall mastery" });
+    const ring = within(overall).getByRole("progressbar", { name: "Overall mastery" });
+    expect(ring).toHaveAttribute("aria-valuenow", "68.5");
+    expect(within(ring).getByText("68.5%")).toBeInTheDocument();
+  });
+
+  it("draws the activity chart only from the backend timeline", async () => {
+    apiMock.get.mockResolvedValue({ data: withTimeline() });
+    renderPage();
+    const chart = await screen.findByRole("group", { name: "Activity per week" });
+    const bars = within(chart).getAllByRole("button");
+    expect(bars).toHaveLength(3);
+    expect(bars[0]).toHaveAccessibleName(/: 2 items$/);
+    expect(bars[1]).toHaveAccessibleName(/: 0 items$/);
+    expect(bars[2]).toHaveAccessibleName(/: 7 items$/);
+    // heights are relative to the busiest real bucket (7)
+    expect(bars[2].firstChild.style.height).toBe("100%");
+    expect(bars[0].firstChild.style.height).toBe(`${(2 / 7) * 100}%`);
+    expect(bars[1].firstChild.style.height).toBe("0%");
+  });
+
+  it("chart bars reveal their numbers on focus and move with the arrow keys", async () => {
+    apiMock.get.mockResolvedValue({ data: withTimeline() });
+    renderPage();
+    const chart = await screen.findByRole("group", { name: "Activity per week" });
+    const bars = within(chart).getAllByRole("button");
+    expect(bars[2]).toHaveAttribute("tabindex", "0"); // one tab stop, starting at the latest bucket
+    expect(bars[0]).toHaveAttribute("tabindex", "-1");
+    fireEvent.focus(bars[2]);
+    expect(screen.getByText(/7 items, 5 counted toward mastery/)).toBeInTheDocument();
+    fireEvent.keyDown(bars[2], { key: "ArrowLeft" });
+    expect(screen.getByText(/0 items, 0 counted toward mastery/)).toBeInTheDocument();
+    fireEvent.keyDown(bars[1], { key: "Home" });
+    expect(screen.getByText(/2 items, 2 counted toward mastery/)).toBeInTheDocument();
+  });
+
+  it("no timeline from the backend means no chart (summary tiles only, nothing invented)", async () => {
+    apiMock.get.mockResolvedValue({ data: dashboard() });
+    renderPage();
+    const activity = await screen.findByRole("region", { name: "Learning activity" });
+    expect(within(activity).queryByRole("group", { name: /Activity per/ })).toBeNull();
+    expect(within(activity).getByText("24")).toBeInTheDocument();
+    expect(within(activity).getByText("Active days")).toBeInTheDocument();
+  });
+
+  it("a timeline of only empty buckets draws no chart", async () => {
+    const data = withTimeline();
+    data.activity.timeline = data.activity.timeline.map((b) => ({ ...b, total: 0 }));
+    apiMock.get.mockResolvedValue({ data });
+    renderPage();
+    const activity = await screen.findByRole("region", { name: "Learning activity" });
+    expect(within(activity).queryByRole("group", { name: /Activity per/ })).toBeNull();
+  });
+
+  it("quick checks are labelled as not part of mastery and kept apart from mastery evidence", async () => {
+    apiMock.get.mockResolvedValue({ data: withTimeline() });
+    renderPage();
+    const activity = await screen.findByRole("region", { name: "Learning activity" });
+    expect(within(activity).getByText(/Quick checks after explanations \(not part of mastery\)/)).toBeInTheDocument();
+    expect(within(activity).getByText(/2 recorded items do not count toward mastery/)).toBeInTheDocument();
+    // the overall mastery card never mentions or includes them
+    const overall = screen.getByRole("region", { name: "Overall mastery" });
+    expect(overall.textContent).not.toMatch(/check/i);
+  });
+
+  it("the whole topic row is one link to the topic route (name is the link)", async () => {
+    apiMock.get.mockResolvedValue({ data: dashboard() });
+    renderPage();
+    const topics = await screen.findByRole("region", { name: "Topic mastery" });
+    const links = within(topics).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/progress/topics/t1", "/progress/topics/t2"]);
+    expect(links[0]).toHaveClass("pp-topic-link");
+  });
+
+  it("long topic lists start short and expand on demand", async () => {
+    const many = Array.from({ length: 9 }, (_, i) => topic({ topic_id: `x${i}`, topic: `Topic ${i}` }));
+    apiMock.get.mockResolvedValue({ data: dashboard({ topics: many }) });
+    renderPage();
+    const topics = await screen.findByRole("region", { name: "Topic mastery" });
+    expect(within(topics).getAllByRole("link")).toHaveLength(6);
+    const toggle = within(topics).getByRole("button", { name: "Show all 9 topics" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(within(topics).getAllByRole("link")).toHaveLength(9);
+    fireEvent.click(within(topics).getByRole("button", { name: "Show fewer topics" }));
+    expect(within(topics).getAllByRole("link")).toHaveLength(6);
+  });
+
+  it("short topic lists have no expand control", async () => {
+    apiMock.get.mockResolvedValue({ data: dashboard() });
+    renderPage();
+    const topics = await screen.findByRole("region", { name: "Topic mastery" });
+    expect(within(topics).queryByRole("button")).toBeNull();
+  });
+
+  it("reasons are available under a disclosure instead of always on screen", async () => {
+    apiMock.get.mockResolvedValue({ data: dashboard() });
+    renderPage();
+    const attention = await screen.findByRole("region", { name: "Needs attention" });
+    const summary = within(attention).getByText("Why?");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    expect(within(attention).getByText("Mastery is 41 (developing), below 60.")).toBeInTheDocument(); // still in the page for readers
+  });
+
+  it("does not claim that any adaptation caused a change", async () => {
+    apiMock.get.mockResolvedValue({ data: dashboard({ adaptation: { pending_suggestions: 2, topic_preferences: 1 } }) });
+    const { container } = renderPage();
+    await screen.findByText("68.5%");
+    expect(container.textContent).not.toMatch(/adapt|because of|caused|thanks to/i);
   });
 });
