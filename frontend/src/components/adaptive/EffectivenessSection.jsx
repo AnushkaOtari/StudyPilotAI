@@ -11,22 +11,22 @@ function EffectivenessSection({ state, catalogue }) {
   const empty = !overall || overall.accepted === 0;
 
   return (
-    <section className="ad-section" aria-labelledby="ad-effect-title">
-      <h2 id="ad-effect-title" className="ad-section-title">How your changes went</h2>
-      <p className="ad-section-hint">
-        A look at your results before and after you chose a different approach.
-      </p>
+    <section className="ad-section ad-s-effect" aria-labelledby="ad-effect-title">
+      <div className="ad-section-head">
+        <h2 id="ad-effect-title" className="ad-section-title">How your changes went</h2>
+        <p className="ad-section-hint">Results before and after you chose a different approach.</p>
+      </div>
       <SectionState
         state={state}
         label="this information"
         empty={empty}
-        emptyText="Nothing to show yet. Once you've tried a suggested approach and studied a bit more, you'll see how your results looked here."
+        emptyText="Nothing to show yet. Try a suggested approach and study a bit more."
       >
         {overall && <p className="ad-lead">{assessmentText(overall.assessment)}</p>}
 
         <ul className="ad-list">
           {evaluations.map((e) => (
-            <li key={e.suggestion_id} className="ad-card ad-card-compact">
+            <li key={e.suggestion_id} className="ad-outcome">
               <p className="ad-lead">
                 {(e.applied_styles || []).map((id) => styleLabel(id, catalogue)).join(", ")}
               </p>

@@ -1,8 +1,11 @@
 import { useState } from "react";
 import SectionState from "./SectionState";
-import { friendlyError, styleLabels, toggleStyle } from "../../utils/adaptive";
+import { StyleChoice, StyleTag } from "./StyleChip";
+import { friendlyError, splitStyleChoices, styleLabel, toggleStyle } from "../../utils/adaptive";
 
 const NEW_TOPIC = "__new__";
+
+const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 
 function PreferencesSection({
   preferencesState,
@@ -23,24 +26,33 @@ function PreferencesSection({
 
   const saved = preferencesState.data?.preferences || [];
   const topicName = (t) => t.canonical_topic || t.canonical_label || t.topic || t.topic_id;
+  const offered = new Set(choices.map((c) => c.id));
+  const { depth, extras } = splitStyleChoices(choices);
+
+  const savedForTopic = saved.find((p) => p.topic_id === topicKey);
+  // Start from the saved choice, dropping a style the picker does not offer.
+  const startingFrom = (pref) => (pref ? pref.styles.filter((id) => offered.has(id)) : []);
 
   const pickTopic = (key) => {
     setTopicKey(key);
-    const existing = saved.find((p) => p.topic_id === key);
-    // Start from the saved choice, dropping a style the picker does not offer.
-    const offered = new Set(choices.map((c) => c.id));
-    setSelected(existing ? existing.styles.filter((id) => offered.has(id)) : []);
+    setSelected(startingFrom(saved.find((p) => p.topic_id === key)));
   };
 
   const editSaved = (pref) => {
     setTopicKey(pref.topic_id);
-    const offered = new Set(choices.map((c) => c.id));
-    setSelected(pref.styles.filter((id) => offered.has(id)));
+    setSelected(startingFrom(pref));
+  };
+
+  const reset = () => {
+    setSelected([]);
+    setTopicKey("");
+    setNewTopic("");
   };
 
   const isNew = topicKey === NEW_TOPIC;
   const hasTopic = isNew ? newTopic.trim() !== "" : topicKey !== "";
-  const canSave = hasTopic && selected.length > 0 && !saving;
+  const unchanged = !!savedForTopic && sameSet(selected, savedForTopic.styles);
+  const canSave = hasTopic && selected.length > 0 && !saving && !unchanged;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -54,9 +66,7 @@ function PreferencesSection({
           : { topicId: topicKey, styles: selected }
       );
       onNotice({ kind: "success", text: "Saved. You can change this preference anytime." });
-      setSelected([]);
-      setTopicKey("");
-      setNewTopic("");
+      reset();
     } catch (error) {
       onNotice({
         kind: "error",
@@ -73,10 +83,7 @@ function PreferencesSection({
     onNotice(null);
     try {
       await onRemove(pref.topic_id);
-      if (topicKey === pref.topic_id) {
-        setTopicKey("");
-        setSelected([]);
-      }
+      if (topicKey === pref.topic_id) reset();
       onNotice({ kind: "success", text: `Removed your preference for ${pref.topic}.` });
     } catch (error) {
       onNotice({
@@ -88,38 +95,50 @@ function PreferencesSection({
     }
   };
 
-  return (
-    <section className="ad-section" aria-labelledby="ad-prefs-title">
-      <h2 id="ad-prefs-title" className="ad-section-title">Your preferred teaching approach</h2>
-      <p className="ad-section-hint">
-        Choose how you&apos;d like each topic explained. You can change this preference anytime.
-      </p>
+  const renderChoice = (style) => {
+    const checked = selected.includes(style.id);
+    return (
+      <StyleChoice
+        key={style.id}
+        style={style}
+        checked={checked}
+        disabled={!checked && selected.length >= maxStyles}
+        onToggle={() => setSelected((cur) => toggleStyle(cur, style, catalogue, maxStyles))}
+      />
+    );
+  };
 
-      <h3 className="ad-subtitle-sm">Saved preferences</h3>
+  return (
+    <section className="ad-section ad-s-preferences" aria-labelledby="ad-prefs-title">
+      <div className="ad-section-head">
+        <h2 id="ad-prefs-title" className="ad-section-title">Your preferred teaching approach</h2>
+        <p className="ad-section-hint">
+          Used when you ask for a personalized explanation of that topic. You can change this preference anytime.
+        </p>
+      </div>
+
       <SectionState
         state={preferencesState}
         label="your preferences"
         empty={saved.length === 0}
-        emptyText="You haven't chosen a teaching approach yet. You can pick one for any topic whenever you like."
+        emptyText="No saved preferences yet. Pick a topic below whenever you like."
       >
-        <ul className="ad-list">
+        <ul className="ad-list ad-list-tight">
           {saved.map((pref) => (
-            <li key={pref.topic_id} className="ad-card ad-card-compact">
-              <div className="ad-card-head">
-                <h4 className="ad-card-title">{pref.topic}</h4>
-              </div>
+            <li key={pref.topic_id} className={`ad-pref${topicKey === pref.topic_id ? " is-editing" : ""}`}>
+              <h4 className="ad-pref-title">{pref.topic}</h4>
               <span className="ad-chips">
-                {styleLabels(pref.styles, catalogue).map((l) => (
-                  <span key={l} className="ad-chip">{l}</span>
+                {pref.styles.map((id) => (
+                  <StyleTag key={id} id={id} label={styleLabel(id, catalogue)} />
                 ))}
               </span>
-              <div className="ad-actions">
-                <button type="button" className="ad-btn" onClick={() => editSaved(pref)}>
+              <div className="ad-pref-actions">
+                <button type="button" className="ad-btn ad-btn-small" onClick={() => editSaved(pref)}>
                   Change
                 </button>
                 <button
                   type="button"
-                  className="ad-btn"
+                  className="ad-btn ad-btn-small ad-btn-ghost"
                   disabled={removingId !== null}
                   aria-label={`Remove preference for ${pref.topic}`}
                   onClick={() => remove(pref)}
@@ -132,8 +151,13 @@ function PreferencesSection({
         </ul>
       </SectionState>
 
-      <h3 className="ad-subtitle-sm">Choose how you&apos;d like this topic explained</h3>
-      <SectionState state={stylesState} label="the teaching options" empty={choices.length === 0} emptyText="No teaching options are available right now.">
+      <h3 className="ad-subhead">Choose how you&apos;d like this topic explained</h3>
+      <SectionState
+        state={stylesState}
+        label="the teaching options"
+        empty={choices.length === 0}
+        emptyText="No teaching options are available right now."
+      >
         <form className="ad-form" onSubmit={submit}>
           <label className="ad-label" htmlFor="ad-topic-select">Topic</label>
           <select id="ad-topic-select" className="ad-input" value={topicKey} onChange={(e) => pickTopic(e.target.value)}>
@@ -159,34 +183,37 @@ function PreferencesSection({
           )}
 
           <fieldset className="ad-fieldset">
-            <legend className="ad-label">
-              Teaching approach (choose up to {maxStyles})
+            <legend className="ad-legend">
+              <span>Teaching approach</span>
+              <span className="ad-count" aria-live="polite">
+                {selected.length} of {maxStyles} selected
+              </span>
             </legend>
-            <div className="ad-style-grid">
-              {choices.map((style) => {
-                const checked = selected.includes(style.id);
-                const atLimit = !checked && selected.length >= maxStyles;
-                return (
-                  <label key={style.id} className={`ad-style${checked ? " is-selected" : ""}`}>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={atLimit}
-                      onChange={() => setSelected((cur) => toggleStyle(cur, style, catalogue, maxStyles))}
-                    />
-                    <span>{style.label}</span>
-                  </label>
-                );
-              })}
-            </div>
-            <p className="ad-muted">
-              Choosing one depth option (for example simple or advanced) replaces another depth option.
-            </p>
+
+            {depth.length > 0 && (
+              <div className="ad-choice-group">
+                <p className="ad-group-label">Depth <span>(pick one)</span></p>
+                <div className="ad-choices">{depth.map(renderChoice)}</div>
+              </div>
+            )}
+            {extras.length > 0 && (
+              <div className="ad-choice-group">
+                <p className="ad-group-label">Add-ons <span>(combine freely)</span></p>
+                <div className="ad-choices">{extras.map(renderChoice)}</div>
+              </div>
+            )}
           </fieldset>
 
-          <button type="submit" className="ad-btn ad-btn-primary" disabled={!canSave}>
-            {saving ? "Saving…" : "Save preference"}
-          </button>
+          <div className="ad-actions">
+            <button type="submit" className="ad-btn ad-btn-primary" disabled={!canSave}>
+              {saving ? "Saving…" : savedForTopic ? "Update preference" : "Save preference"}
+            </button>
+            {(hasTopic || selected.length > 0) && (
+              <button type="button" className="ad-btn ad-btn-ghost" onClick={reset} disabled={saving}>
+                Cancel
+              </button>
+            )}
+          </div>
         </form>
       </SectionState>
     </section>

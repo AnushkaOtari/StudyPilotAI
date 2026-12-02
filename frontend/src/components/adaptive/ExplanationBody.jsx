@@ -13,7 +13,7 @@ function ExplanationBody({ explanation, catalogue, heading }) {
     <div className="ad-explanation">
       {heading && <h4 className="ad-explanation-heading">{heading}</h4>}
       <p className="ad-muted">
-        Teaching approach: <strong>{labels.length ? labels.join(", ") : "Standard explanation"}</strong>
+        Approach used: <strong>{labels.length ? labels.join(", ") : "Standard explanation"}</strong>
       </p>
       <div className="ad-markdown">
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{explanation?.answer || ""}</ReactMarkdown>

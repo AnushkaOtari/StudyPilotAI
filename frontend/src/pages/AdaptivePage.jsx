@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft, CircleAlert, CircleCheck, Sparkles, X } from "lucide-react";
 import {
   deletePreference,
   getEffectiveness,
@@ -14,6 +14,8 @@ import {
   setPreferenceByTopicName,
 } from "../services/adaptiveservice";
 import { friendlyError, selectableStyles } from "../utils/adaptive";
+
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 import SuggestionsSection from "../components/adaptive/SuggestionsSection";
 import PreferencesSection from "../components/adaptive/PreferencesSection";
 import ExplanationSection from "../components/adaptive/ExplanationSection";
@@ -67,6 +69,13 @@ function AdaptivePage() {
   const busyRef = useRef(false);
   const [preview, setPreview] = useState(null); // { id, status, data, error }
   const previewToken = useRef(0);
+
+  // Success messages fade on their own; errors stay until dismissed.
+  useEffect(() => {
+    if (notice?.kind !== "success") return undefined;
+    const timer = setTimeout(() => setNotice(null), 7000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   const catalogue = styles.data?.styles || [];
   const choices = selectableStyles(catalogue);
@@ -152,6 +161,9 @@ function AdaptivePage() {
     preferences.reload();
   };
 
+  const pendingCount = suggestions.data?.suggestions?.length;
+  const savedCount = preferences.data ? savedPreferences.length : null;
+
   return (
     <div className="ad-page">
       <div className="ad-shell">
@@ -160,62 +172,87 @@ function AdaptivePage() {
             <ArrowLeft size={16} aria-hidden="true" />
             Back to chat
           </Link>
-          <h1 className="ad-title">
-            <Sparkles size={26} aria-hidden="true" />
-            Adaptive Learning
-          </h1>
-          <p className="ad-subtitle">
-            Choose how you like topics explained. StudyPilot may suggest a different approach when it
-            could help, and you decide whether to use it. Your preferences are personal choices, not a
-            measure of ability, and you can change them anytime.
-          </p>
+          <div className="ad-header-row">
+            <div>
+              <h1 className="ad-title">
+                <Sparkles size={26} aria-hidden="true" />
+                Adaptive Learning
+              </h1>
+              <p className="ad-subtitle">
+                Choose how topics are explained. Suggestions are optional, and your preferences are
+                personal choices you can change anytime.
+              </p>
+            </div>
+            {(isNum(pendingCount) || isNum(savedCount)) && (
+              <ul className="ad-stats" aria-label="At a glance">
+                {isNum(pendingCount) && (
+                  <li className="ad-stat">
+                    <strong>{pendingCount}</strong>
+                    <span>{pendingCount === 1 ? "suggestion waiting" : "suggestions waiting"}</span>
+                  </li>
+                )}
+                {isNum(savedCount) && (
+                  <li className="ad-stat">
+                    <strong>{savedCount}</strong>
+                    <span>{savedCount === 1 ? "topic preference" : "topic preferences"}</span>
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
         </header>
 
-        <div className="ad-live" role="status" aria-live="polite">
-          {notice && (
-            <div className={`ad-notice ad-notice-${notice.kind}`} role={notice.kind === "error" ? "alert" : undefined}>
-              {notice.text}
-              <button type="button" className="ad-link-btn" onClick={() => setNotice(null)}>
-                Dismiss
-              </button>
-            </div>
-          )}
-        </div>
-
         <main className="ad-main">
-          <SuggestionsSection
-            state={suggestions}
-            catalogue={catalogue}
-            preferences={savedPreferences}
-            chatId={chatId}
-            busyId={busyId}
-            preview={preview}
-            onPreview={openPreview}
-            onClosePreview={closePreview}
-            onDecide={decide}
-          />
+          <div className="ad-col ad-col-main">
+            <SuggestionsSection
+              state={suggestions}
+              catalogue={catalogue}
+              preferences={savedPreferences}
+              chatId={chatId}
+              busyId={busyId}
+              preview={preview}
+              onPreview={openPreview}
+              onClosePreview={closePreview}
+              onDecide={decide}
+            />
 
-          <PreferencesSection
-            preferencesState={preferences}
-            stylesState={styles}
-            choices={choices}
-            catalogue={catalogue}
-            maxStyles={maxStyles}
-            topics={topicList}
-            onSave={savePreference}
-            onRemove={removePreference}
-            onNotice={setNotice}
-          />
+            <ExplanationSection
+              chatId={chatId}
+              catalogue={catalogue}
+              topics={topicList}
+              savedPreferences={savedPreferences}
+            />
+          </div>
 
-          <ExplanationSection
-            chatId={chatId}
-            catalogue={catalogue}
-            topics={topicList}
-            savedPreferences={savedPreferences}
-          />
+          <div className="ad-col ad-col-side">
+            <PreferencesSection
+              preferencesState={preferences}
+              stylesState={styles}
+              choices={choices}
+              catalogue={catalogue}
+              maxStyles={maxStyles}
+              topics={topicList}
+              onSave={savePreference}
+              onRemove={removePreference}
+              onNotice={setNotice}
+            />
 
-          <EffectivenessSection state={effectiveness} catalogue={catalogue} />
+            <EffectivenessSection state={effectiveness} catalogue={catalogue} />
+          </div>
         </main>
+      </div>
+
+      {/* Confirmations and errors appear here so they are seen wherever the student is on the page. */}
+      <div className="ad-toast-region" role="status" aria-live="polite">
+        {notice && (
+          <div className={`ad-toast ad-toast-${notice.kind}`} role={notice.kind === "error" ? "alert" : undefined}>
+            {notice.kind === "error" ? <CircleAlert size={18} aria-hidden="true" /> : <CircleCheck size={18} aria-hidden="true" />}
+            <span>{notice.text}</span>
+            <button type="button" className="ad-toast-close" aria-label="Dismiss message" onClick={() => setNotice(null)}>
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

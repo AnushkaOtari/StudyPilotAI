@@ -55,16 +55,14 @@ function ExplanationSection({ chatId, catalogue, topics, savedPreferences }) {
   const loading = state.status === "loading";
 
   return (
-    <section className="ad-section" aria-labelledby="ad-explain-title">
-      <h2 id="ad-explain-title" className="ad-section-title">Get a personalized explanation</h2>
-      <p className="ad-section-hint">
-        Explained from your uploaded notes, using your preferred teaching approach for the topic.
-      </p>
+    <section className="ad-section ad-s-explain" aria-labelledby="ad-explain-title">
+      <div className="ad-section-head">
+        <h2 id="ad-explain-title" className="ad-section-title">Get a personalized explanation</h2>
+        <p className="ad-section-hint">From your uploaded notes, in your preferred approach.</p>
+      </div>
 
       {!chatId && (
-        <p className="ad-note">
-          To use this, open Adaptive Learning from a chat that has your notes uploaded.
-        </p>
+        <p className="ad-note">Open Adaptive Learning from a chat with uploaded notes to use this.</p>
       )}
 
       <form className="ad-form" onSubmit={run}>
@@ -82,8 +80,8 @@ function ExplanationSection({ chatId, catalogue, topics, savedPreferences }) {
           ))}
         </select>
         {pref && (
-          <p className="ad-muted">
-            Your preferred approach: <strong>{styleLabels(pref.styles, catalogue).join(", ")}</strong>
+          <p className="ad-muted ad-applied">
+            Applied: <strong>{styleLabels(pref.styles, catalogue).join(", ")}</strong>
           </p>
         )}
 

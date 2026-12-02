@@ -102,6 +102,23 @@ export function evidenceText(suggestion) {
   return `${base}${sure}`;
 }
 
+// Short badge for a card: how firm the suggestion is, in two words. The longer
+// sentence (evidenceText) sits under "Why this was suggested".
+export function evidenceBadge(suggestion) {
+  const early = suggestion?.evidence_level === "preliminary";
+  return early ? "Early signal" : "Based on enough activity";
+}
+
+// Depth styles contradict each other (pick one); the rest can be combined.
+// Groups come from the backend catalogue, never from a frontend list.
+export function splitStyleChoices(choices) {
+  const list = Array.isArray(choices) ? choices : [];
+  return {
+    depth: list.filter((s) => s.group === "depth"),
+    extras: list.filter((s) => s.group !== "depth"),
+  };
+}
+
 /* --------------------------------------------------------------- outcomes */
 
 const VERDICTS = {

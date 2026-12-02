@@ -99,7 +99,7 @@ describe("AdaptivePage", () => {
     const card = (await screen.findByRole("heading", { name: "Photosynthesis", level: 3 })).closest("li");
     expect(within(card).getByText("Waiting for your decision")).toBeInTheDocument();
     expect(within(card).getByText("Simple language")).toBeInTheDocument();
-    expect(within(card).getByText(/early signal/i)).toBeInTheDocument();
+    expect(within(card).getAllByText(/early signal/i).length).toBeGreaterThan(0);
     fireEvent.click(within(card).getByText("Why this was suggested"));
     expect(within(card).getByText("Accuracy stayed under 50% across 3 sessions.")).toBeInTheDocument();
     expect(card.textContent).not.toMatch(/weak|ability is low|because you failed/i);
@@ -201,7 +201,7 @@ describe("AdaptivePage", () => {
     // Save through PUT by topic id
     fireEvent.click(within(saved).getByRole("button", { name: "Change" }));
     fireEvent.click(screen.getByLabelText("Step-by-step"));
-    fireEvent.click(screen.getByRole("button", { name: "Save preference" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update preference" }));
     await waitFor(() =>
       expect(apiMock.put).toHaveBeenCalledWith("/learning/adaptive/preferences/t1", {
         styles: ["simple", "step_by_step"],
@@ -283,6 +283,82 @@ describe("AdaptivePage", () => {
     const withoutCaveat = section.textContent.replace(EFFECT.effectiveness.caveat, "");
     expect(withoutCaveat).not.toMatch(/\bcaus(ed|es|ing)\b|because of|thanks to|\bdue to\b/i);
     expect(section.textContent).toMatch(/not part of your mastery/i);
+  });
+});
+
+describe("AdaptivePage refinement", () => {
+  it("offers only backend-supported styles as chips, grouped, with a selected count", async () => {
+    setup({ suggestions: [] });
+    renderPage();
+    const select = await screen.findByLabelText("Topic");
+    fireEvent.change(select, { target: { value: "t1" } });
+    expect(screen.getByText("0 of 4 selected")).toBeInTheDocument();
+    expect(screen.getByText("Depth")).toBeInTheDocument();
+    expect(screen.getByText("Add-ons")).toBeInTheDocument();
+    expect(screen.getByLabelText("Simple language")).toBeInTheDocument();
+    expect(screen.getByLabelText("Practical examples")).toBeInTheDocument();
+    // Visual or unsupported styles never appear as choices.
+    expect(screen.queryByLabelText(/Structured/)).toBeNull();
+    expect(screen.queryByLabelText(/Diagram/)).toBeNull();
+    fireEvent.click(screen.getByLabelText("Simple language"));
+    fireEvent.click(screen.getByLabelText("Practical examples"));
+    expect(screen.getByText("2 of 4 selected")).toBeInTheDocument();
+  });
+
+  it("keeps Save disabled until something changes, and Cancel clears the editor", async () => {
+    setup({ suggestions: [], prefs: [{ topic_id: "t1", topic: "Photosynthesis", styles: ["simple"] }] });
+    renderPage();
+    const saved = (await screen.findByRole("heading", { name: "Photosynthesis", level: 4 })).closest("li");
+    expect(screen.getByRole("button", { name: "Save preference" })).toBeDisabled();
+    fireEvent.click(within(saved).getByRole("button", { name: "Change" }));
+    expect(screen.getByRole("button", { name: "Update preference" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Detailed explanation"));
+    expect(screen.getByRole("button", { name: "Update preference" })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("0 of 4 selected")).toBeInTheDocument();
+  });
+
+  it("shows counts from the backend responses only, and a dismissible confirmation", async () => {
+    setup({ prefs: [{ topic_id: "t1", topic: "Photosynthesis", styles: ["simple"] }] });
+    apiMock.put.mockResolvedValue({ data: {} });
+    renderPage();
+    const stats = await screen.findByLabelText("At a glance");
+    await waitFor(() => expect(within(stats).getByText("suggestion waiting")).toBeInTheDocument());
+    expect(within(stats).getByText("topic preference")).toBeInTheDocument();
+    const saved = screen.getByRole("heading", { name: "Photosynthesis", level: 4 }).closest("li");
+    fireEvent.click(within(saved).getByRole("button", { name: "Change" }));
+    fireEvent.click(screen.getByLabelText("Practical examples"));
+    fireEvent.click(screen.getByRole("button", { name: "Update preference" }));
+    expect(await screen.findByText(/Saved\. You can change this preference anytime/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss message" }));
+    expect(screen.queryByText(/Saved\. You can change/)).toBeNull();
+  });
+
+  it("shows current and recommended approaches on the suggestion card", async () => {
+    setup({ prefs: [{ topic_id: "t1", topic: "Photosynthesis", styles: ["detailed"] }] });
+    renderPage();
+    const card = (await screen.findByRole("heading", { name: "Photosynthesis", level: 3 })).closest("li");
+    expect(within(card).getByText("Try")).toBeInTheDocument();
+    await waitFor(() => expect(within(card).getByText("Now")).toBeInTheDocument());
+    expect(within(card).getByText("Detailed explanation")).toBeInTheDocument();
+    expect(within(card).getByText("Simple language")).toBeInTheDocument();
+  });
+
+  it("shows empty and error states for suggestions and preferences", async () => {
+    setup({
+      suggestions: [],
+      overrides: { "/learning/adaptive/preferences": () => Promise.reject({ response: { status: 500, data: {} } }) },
+    });
+    renderPage();
+    expect(await screen.findByText(/no suggestions to review/i)).toBeInTheDocument();
+    expect(await screen.findByText(/couldn't load your preferences/i)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /try again/i }).length).toBeGreaterThan(0);
+  });
+
+  it("shows a loading state while suggestions load", () => {
+    setup({ overrides: { "/learning/adaptive/suggestions": () => new Promise(() => {}) } });
+    renderPage();
+    expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
   });
 });
 

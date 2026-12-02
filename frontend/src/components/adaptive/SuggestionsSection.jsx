@@ -1,24 +1,40 @@
+import { Eye } from "lucide-react";
 import SectionState from "./SectionState";
 import ExplanationBody from "./ExplanationBody";
+import { StyleTag } from "./StyleChip";
 import {
   SUGGESTION_STATUS,
+  evidenceBadge,
   evidenceText,
   patternInfo,
-  styleLabels,
+  styleLabel,
 } from "../../utils/adaptive";
 
-function PreviewPanel({ suggestion, preview, catalogue, currentLabels, busy, onClose, onDecide }) {
+function StyleRow({ label, ids, catalogue }) {
+  return (
+    <p className="ad-row">
+      <span className="ad-row-label">{label}</span>
+      <span className="ad-chips">
+        {ids.length === 0 ? (
+          <span className="ad-chip ad-chip-plain">Standard explanation</span>
+        ) : (
+          ids.map((id) => <StyleTag key={id} id={id} label={styleLabel(id, catalogue)} />)
+        )}
+      </span>
+    </p>
+  );
+}
+
+function PreviewPanel({ suggestion, preview, catalogue, currentIds, busy, onClose, onDecide }) {
   return (
     <div className="ad-preview" aria-label="Preview of the suggested approach">
       <div className="ad-preview-head">
         <span className="ad-badge ad-badge-preview">Preview</span>
-        <span className="ad-muted">Nothing is saved or recorded by previewing.</span>
+        <span className="ad-muted">Nothing is saved by previewing.</span>
       </div>
 
-      <p className="ad-muted">
-        Your current approach:{" "}
-        <strong>{currentLabels.length ? currentLabels.join(", ") : "Standard explanation"}</strong>
-      </p>
+      <StyleRow label="Now" ids={currentIds} catalogue={catalogue} />
+      <StyleRow label="Preview" ids={suggestion.recommended_styles || []} catalogue={catalogue} />
 
       {preview.status === "loading" && (
         <div className="ad-state" role="status">
@@ -34,22 +50,24 @@ function PreviewPanel({ suggestion, preview, catalogue, currentLabels, busy, onC
       )}
 
       {preview.status === "ready" && (
-        <ExplanationBody
-          explanation={preview.data}
-          catalogue={catalogue}
-          heading="How it would look with the suggested approach"
-        />
+        <div className="ad-preview-body">
+          <ExplanationBody
+            explanation={preview.data}
+            catalogue={catalogue}
+            heading="How it would look with the suggested approach"
+          />
+        </div>
       )}
 
       <div className="ad-actions">
-        <button type="button" className="ad-btn" onClick={onClose}>
-          Back to suggestion
-        </button>
         <button type="button" className="ad-btn ad-btn-primary" disabled={busy} onClick={() => onDecide(suggestion, "accept")}>
           Use this approach
         </button>
         <button type="button" className="ad-btn" disabled={busy} onClick={() => onDecide(suggestion, "keep_current")}>
           Keep my current approach
+        </button>
+        <button type="button" className="ad-btn ad-btn-ghost" onClick={onClose}>
+          Back to suggestion
         </button>
       </div>
     </div>
@@ -58,9 +76,8 @@ function PreviewPanel({ suggestion, preview, catalogue, currentLabels, busy, onC
 
 function SuggestionCard({ suggestion, catalogue, preferences, chatId, busyId, preview, onPreview, onClosePreview, onDecide }) {
   const info = patternInfo(suggestion.pattern);
-  const labels = styleLabels(suggestion.recommended_styles, catalogue);
   const pref = preferences.find((p) => p.topic_id === suggestion.topic_id);
-  const currentLabels = styleLabels(pref?.styles, catalogue);
+  const currentIds = pref?.styles || [];
   const busy = busyId !== null;
   const thisBusy = busyId === suggestion.suggestion_id;
   const previewing = preview && preview.id === suggestion.suggestion_id;
@@ -68,7 +85,7 @@ function SuggestionCard({ suggestion, catalogue, preferences, chatId, busyId, pr
   const titleId = `sg-${suggestion.suggestion_id}`;
 
   return (
-    <li className="ad-card" aria-labelledby={titleId}>
+    <li className={`ad-card ad-suggestion${previewing ? " is-previewing" : ""}`} aria-labelledby={titleId}>
       <div className="ad-card-head">
         <h3 id={titleId} className="ad-card-title">{suggestion.topic || "A topic"}</h3>
         <span className="ad-badge">{SUGGESTION_STATUS[suggestion.status] || suggestion.status}</span>
@@ -77,27 +94,23 @@ function SuggestionCard({ suggestion, catalogue, preferences, chatId, busyId, pr
       <p className="ad-lead">{info.title}</p>
       {info.summary && <p className="ad-muted">{info.summary}</p>}
 
-      <p className="ad-row">
-        <span className="ad-row-label">Suggested approach</span>
-        <span className="ad-chips">
-          {labels.map((l) => (
-            <span key={l} className="ad-chip">{l}</span>
-          ))}
-        </span>
-      </p>
+      <StyleRow label="Try" ids={suggestion.recommended_styles || []} catalogue={catalogue} />
+      {pref && <StyleRow label="Now" ids={currentIds} catalogue={catalogue} />}
 
-      <p className="ad-muted">{evidenceText(suggestion)}</p>
-
-      {reasons.length > 0 && (
-        <details className="ad-details">
-          <summary>Why this was suggested</summary>
+      <details className="ad-details">
+        <summary>
+          <span className="ad-pill">{evidenceBadge(suggestion)}</span>
+          Why this was suggested
+        </summary>
+        <p className="ad-muted">{evidenceText(suggestion)}</p>
+        {reasons.length > 0 && (
           <ul className="ad-reasons">
             {reasons.map((r, i) => (
               <li key={i}>{r}</li>
             ))}
           </ul>
-        </details>
-      )}
+        )}
+      </details>
 
       {suggestion.note && <p className="ad-note">{suggestion.note}</p>}
 
@@ -106,7 +119,7 @@ function SuggestionCard({ suggestion, catalogue, preferences, chatId, busyId, pr
           suggestion={suggestion}
           preview={preview}
           catalogue={catalogue}
-          currentLabels={currentLabels}
+          currentIds={currentIds}
           busy={busy}
           onClose={onClosePreview}
           onDecide={onDecide}
@@ -122,11 +135,12 @@ function SuggestionCard({ suggestion, catalogue, preferences, chatId, busyId, pr
             </button>
             <button
               type="button"
-              className="ad-btn"
+              className="ad-btn ad-btn-ghost"
               disabled={busy || !chatId}
               onClick={() => onPreview(suggestion)}
               aria-describedby={!chatId ? `${titleId}-nopreview` : undefined}
             >
+              <Eye size={16} aria-hidden="true" />
               Preview
             </button>
           </div>
@@ -144,16 +158,16 @@ function SuggestionCard({ suggestion, catalogue, preferences, chatId, busyId, pr
 function SuggestionsSection({ state, ...rest }) {
   const list = state.data?.suggestions || [];
   return (
-    <section className="ad-section" aria-labelledby="ad-suggestions-title">
-      <h2 id="ad-suggestions-title" className="ad-section-title">Suggestions for you</h2>
-      <p className="ad-section-hint">
-        Based on your quiz and flashcard activity. They are only suggestions; nothing changes unless you choose it.
-      </p>
+    <section className="ad-section ad-s-suggestions" aria-labelledby="ad-suggestions-title">
+      <div className="ad-section-head">
+        <h2 id="ad-suggestions-title" className="ad-section-title">Suggestions for you</h2>
+        <p className="ad-section-hint">Optional. Nothing changes unless you choose it.</p>
+      </div>
       <SectionState
         state={state}
         label="your suggestions"
         empty={list.length === 0}
-        emptyText="You have no suggestions to review right now. If your study pattern changes, a suggestion may appear here."
+        emptyText="You have no suggestions to review right now."
       >
         <ul className="ad-list">
           {list.map((s) => (
