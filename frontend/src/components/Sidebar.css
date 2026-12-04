@@ -254,7 +254,8 @@
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  color: var(--text-muted);
+  color: var(--text-main);
+  background-color: var(--bg-card-alt);
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   border: 1px solid transparent;
 }
@@ -283,12 +284,14 @@
 .item-icon {
   flex-shrink: 0;
   opacity: 0.7;
+  color: var(--text-muted);
 }
 
 /* Hover States */
 .chat-item-wrapper:hover,
 .pdf-item-wrapper:hover {
   background-color: var(--bg-hover);
+  border-color: var(--border-color);
   color: var(--text-main);
 }
 
@@ -300,7 +303,7 @@
 /* Active item highlight */
 .chat-item-wrapper.active,
 .pdf-item-wrapper.active {
-  background-color: var(--accent-light);
+  background-color: var(--border-color);
   border-color: var(--accent);
   color: var(--text-main);
   font-weight: 600;

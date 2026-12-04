@@ -53,57 +53,73 @@ function Login() {
   };
 
   return (
-    <main className="auth-page">
-      <form className="auth-card animate-auth" onSubmit={handleSubmit}>
-        <div className="auth-heading">
-          <p>StudyPilot AI</p>
-          <h1>Welcome back</h1>
-          <span>Sign in to continue your study session.</span>
+    <main className="auth-page auth-page--split">
+      <section className="auth-hero" aria-label="About StudyPilot AI">
+        <div className="auth-hero-inner">
+          <p className="auth-hero-brand">STUDYPILOT AI</p>
+          <h2 className="auth-hero-title">
+            From Your Notes to{" "}
+            <span className="auth-hero-accent">Real Understanding</span>.
+          </h2>
+          <p className="auth-hero-lead">
+            Turn your study materials into an interactive learning experience.
+            Understand concepts, explore connections, practise, and revise — all
+            in one place.
+          </p>
         </div>
+      </section>
 
-        {error && <div className="auth-error">{error}</div>}
-
-        <label className="auth-field">
-          Email
-          <input
-            name="email"
-            type="email"
-            value={formData.email}
-            onChange={updateField}
-            placeholder="you@example.com"
-            autoComplete="email"
-          />
-        </label>
-
-        <label className="auth-field">
-          Password
-          <div className="password-field">
-            <input
-              name="password"
-              type={showPassword ? "text" : "password"}
-              value={formData.password}
-              onChange={updateField}
-              placeholder="Enter your password"
-              autoComplete="current-password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((current) => !current)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-            >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
+      <section className="auth-panel">
+        <form className="auth-card animate-auth" onSubmit={handleSubmit}>
+          <div className="auth-heading">
+            <h1>Welcome back</h1>
+            <span>Sign in to continue your study session.</span>
           </div>
-        </label>
 
-        <button className="auth-submit" type="submit" disabled={loading}>
-          {loading ? "Signing in..." : "Sign in"}
-        </button>
+          {error && <div className="auth-error">{error}</div>}
 
-        <p className="auth-switch">
-          New to StudyPilot? <Link to="/register">Create an account</Link>
-        </p>
-      </form>
+          <label className="auth-field">
+            Email
+            <input
+              name="email"
+              type="email"
+              value={formData.email}
+              onChange={updateField}
+              placeholder="you@example.com"
+              autoComplete="email"
+            />
+          </label>
+
+          <label className="auth-field">
+            Password
+            <div className="password-field">
+              <input
+                name="password"
+                type={showPassword ? "text" : "password"}
+                value={formData.password}
+                onChange={updateField}
+                placeholder="Enter your password"
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((current) => !current)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </label>
+
+          <button className="auth-submit" type="submit" disabled={loading}>
+            {loading ? "Signing in..." : "Sign in"}
+          </button>
+
+          <p className="auth-switch">
+            New to StudyPilot? <Link to="/register">Create an account</Link>
+          </p>
+        </form>
+      </section>
     </main>
   );
 }
